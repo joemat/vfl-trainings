@@ -79,6 +79,8 @@ Cookie session (`HttpOnly`); write requests require `X-CSRF-Token` (from `GET /a
 - Every query is restricted to `user_id` (tests in `backend/tests/test_tenancy.py`); foreign IDs return 404.
 - Logs/error messages are redacted; library errors are only translated into fixed status codes.
 - Operational limits: run behind a reverse proxy with HTTPS. Without Redis the rate limiter is process-local. There is no email verification and no password reset.
+- Accepted trade-off: `POST /auth/register` answers `409` for an already registered email, so registered addresses can be enumerated. Without email verification a response that is identical for new and existing addresses cannot also log the new user in; the endpoint is rate limited per IP (10/hour) instead.
+- Jobs: the Celery task has a soft (25 min) and hard (30 min) time limit. A job whose worker died is marked `failed` (`interrupted`) on redelivery or when the user starts the next sync; only one Garmin sync per user can be active (partial unique index).
 
 ## Known limitations of the unofficial Garmin integration
 

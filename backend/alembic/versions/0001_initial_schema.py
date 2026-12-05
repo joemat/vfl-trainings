@@ -126,6 +126,14 @@ def upgrade() -> None:
     op.create_index(
         "ix_sync_jobs_user_id_created_at", "sync_jobs", ["user_id", "created_at"], unique=False
     )
+    op.create_index(
+        "uq_sync_jobs_active_garmin_sync",
+        "sync_jobs",
+        ["user_id"],
+        unique=True,
+        sqlite_where=sa.text("kind = 'garmin_sync' AND status IN ('queued','running')"),
+        postgresql_where=sa.text("kind = 'garmin_sync' AND status IN ('queued','running')"),
+    )
     op.create_table(
         "activity_tracks",
         sa.Column("activity_id", sa.Uuid(), nullable=False),
@@ -195,6 +203,7 @@ def downgrade() -> None:
     op.drop_table("best_efforts")
     op.drop_index(op.f("ix_activity_tracks_user_id"), table_name="activity_tracks")
     op.drop_table("activity_tracks")
+    op.drop_index("uq_sync_jobs_active_garmin_sync", table_name="sync_jobs")
     op.drop_index("ix_sync_jobs_user_id_created_at", table_name="sync_jobs")
     op.drop_table("sync_jobs")
     op.drop_table("provider_connections")

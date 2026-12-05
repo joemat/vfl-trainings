@@ -3,7 +3,6 @@ from datetime import UTC, datetime, timedelta
 
 PERIOD_LAST_365 = "last_365_days"
 PERIOD_LAST_YEAR = "last_calendar_year"
-PERIOD_KEYS = (PERIOD_LAST_365, PERIOD_LAST_YEAR)
 
 
 @dataclass(frozen=True, slots=True)

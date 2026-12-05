@@ -37,11 +37,30 @@ def test_sliding_window_finds_fast_part_not_aligned_to_km():
     pts = [TrackPoint(i * 1.0, i * 3.0) for i in range(0, 501)]  # 0-1500 m at 3 m/s
     t_end = pts[-1].time_s
     d_end = pts[-1].distance_m
-    pts += [TrackPoint(t_end + i, d_end + i * 5.0) for i in range(1, 401)]  # 2000 m at 5 m/s
+    pts += [TrackPoint(t_end + i, d_end + i * 5.0) for i in range(1, 201)]  # 1000 m at 5 m/s
     pts += [TrackPoint(pts[-1].time_s + i, pts[-1].distance_m + 3.0 * i) for i in range(1, 301)]
     _, efforts = analyze_points(pts)
     assert efforts[1000].duration_s == pytest.approx(200.0)
-    assert 1500 - 1e-6 <= efforts[1000].start_offset_m <= 2500 + 1e-6
+    assert efforts[1000].start_offset_m == pytest.approx(1500.0)
+
+
+def test_start_offset_in_second_section_after_jump():
+    pts = [TrackPoint(i * 1.0, i * 3.0) for i in range(0, 501)]  # 1500 m at 3 m/s
+    t, d = pts[-1].time_s, pts[-1].distance_m
+    pts += [TrackPoint(t + 1 + i, d + 5000.0 + i * 5.0) for i in range(0, 201)]  # jump, 1000 m
+    pts += [TrackPoint(pts[-1].time_s + i, pts[-1].distance_m + 3.0 * i) for i in range(1, 101)]
+    _, efforts = analyze_points(pts)
+    assert efforts[1000].duration_s == pytest.approx(200.0)
+    assert efforts[1000].start_offset_m == pytest.approx(1500.0)  # the jump distance is skipped
+
+
+def test_early_distance_spike_does_not_discard_the_track():
+    pts = steady(4.0, 2000)
+    pts[1] = TrackPoint(pts[1].time_s, 50_000.0)
+    pts[2] = TrackPoint(pts[2].time_s, 50_010.0)
+    track, efforts = analyze_points(pts)
+    assert track.method == "recorded" and len(track.times) == len(pts) - 2
+    assert efforts[1000].duration_s == pytest.approx(250.0)
 
 
 def test_pause_is_not_included_when_window_can_avoid_it():

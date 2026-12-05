@@ -21,6 +21,8 @@ TARGET_DISTANCES_M: tuple[int, ...] = (1000, 5000, 10000, 20000)
 MAX_SEGMENT_SPEED_MPS = 12.5
 # Minimum share of points that must have distance values (or coordinates).
 MIN_COVERAGE = 0.8
+# Longest run of consecutive points with too-high cumulative distance treated as a spike.
+MAX_SPIKE_RUN = 5
 _EPS = 1e-6
 _EARTH_RADIUS_M = 6_371_008.8
 
@@ -49,10 +51,6 @@ class ResolvedTrack:
     method: str = "none"  # "recorded" | "haversine" | "none"
     dropped: int = 0
 
-    @property
-    def total_distance_m(self) -> float:
-        return self.distances[-1] - self.distances[0] if len(self.distances) > 1 else 0.0
-
 
 def _finite(v: float | None) -> bool:
     return v is not None and math.isfinite(v)
@@ -71,13 +69,34 @@ def haversine_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     return 2 * _EARTH_RADIUS_M * math.asin(min(1.0, math.sqrt(a)))
 
 
+def _append_monotonic(result: ResolvedTrack, t: float, d: float) -> None:
+    """Appends a point; a decreasing distance either discards it or the preceding spike.
+
+    If the new distance is below the last kept ones but consistent with the point before
+    them, those (at most MAX_SPIKE_RUN) points were upward spikes and are removed.
+    Otherwise the new point is the outlier and is discarded.
+    """
+    dists = result.distances
+    if dists and d < dists[-1]:
+        k = 0
+        while k < len(dists) and dists[-1 - k] > d:
+            k += 1
+        if k > MAX_SPIKE_RUN:
+            return
+        del dists[len(dists) - k :]
+        del result.times[len(result.times) - k :]
+    result.times.append(t)
+    dists.append(d)
+
+
 def resolve_track(points: Iterable[TrackPoint]) -> ResolvedTrack:
     """Cleans raw points and determines the cumulative distance.
 
     1. Points without finite time or with non-increasing time (duplicates, backward jumps)
        are discarded.
     2. If >= 80 % of the points have a cumulative distance, it is used ("recorded");
-       points with missing or decreasing distance are discarded.
+       points with missing distance and short upward spikes (a distance far above both
+       neighbours) are discarded, as are points with a decreasing distance.
     3. Otherwise, if >= 80 % have valid coordinates, the distance is computed as the sum of
        the haversine distances of consecutive points ("haversine").
     4. Otherwise the activity cannot be analyzed.
@@ -106,14 +125,11 @@ def resolve_track(points: Iterable[TrackPoint]) -> ResolvedTrack:
 
     if with_distance >= MIN_COVERAGE * n:
         result.method = "recorded"
-        last_d = -math.inf
         for p in ordered:
             d = p.distance_m
-            if not _finite(d) or d < 0 or d < last_d:  # type: ignore[operator]
+            if not _finite(d) or d < 0:  # type: ignore[operator]
                 continue
-            result.times.append(p.time_s)  # type: ignore[arg-type]
-            result.distances.append(d)  # type: ignore[arg-type]
-            last_d = d  # type: ignore[assignment]
+            _append_monotonic(result, p.time_s, d)  # type: ignore[arg-type]
     elif with_position >= MIN_COVERAGE * n:
         result.method = "haversine"
         prev: TrackPoint | None = None

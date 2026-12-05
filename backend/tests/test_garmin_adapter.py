@@ -125,7 +125,7 @@ def test_sync_and_download_map_library_data(fake):
         5000.0,
     )
     details = session.fetch_activity_details("99")
-    assert details.summary.activity_type == "running" and len(details.points) == 251
+    assert len(details.points) == 251
     assert session.export_tokens() == '{"di_token": "t"}'
 
 

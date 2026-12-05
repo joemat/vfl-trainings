@@ -4,7 +4,7 @@ import logging
 import uuid
 from datetime import timedelta
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from app.config import Settings
@@ -102,16 +102,36 @@ def load_tokens(conn: ProviderConnection, cipher: TokenCipher) -> str:
         raise ProviderError("session_expired") from None
 
 
-def save_tokens(db: Session, conn: ProviderConnection, tokens: str, cipher: TokenCipher) -> None:
-    conn.encrypted_tokens = cipher.encrypt(tokens, conn.user_id, PURPOSE_TOKENS)
+def save_tokens(
+    db: Session, conn_id: uuid.UUID, user_id: uuid.UUID, tokens: str, cipher: TokenCipher
+) -> bool:
+    """Stores refreshed tokens and the sync time; False if the connection is gone meanwhile."""
+    result = db.execute(
+        update(ProviderConnection)
+        .where(
+            ProviderConnection.id == conn_id,
+            ProviderConnection.user_id == user_id,
+            ProviderConnection.status == "connected",
+        )
+        .values(
+            encrypted_tokens=cipher.encrypt(tokens, user_id, PURPOSE_TOKENS),
+            last_synced_at=utcnow(),
+            last_error_code=None,
+        )
+    )
     db.commit()
+    return result.rowcount == 1  # type: ignore[attr-defined]
 
 
-def mark_error(db: Session, conn: ProviderConnection, code: str) -> None:
-    conn.last_error_code = code
+def mark_error(db: Session, user_id: uuid.UUID, conn_id: uuid.UUID, code: str) -> None:
+    values: dict[str, object] = {"last_error_code": code}
     if code in ("session_expired", "not_connected", "auth_failed"):
-        conn.status = "error"
-        conn.encrypted_tokens = None
+        values.update(status="error", encrypted_tokens=None)
+    db.execute(
+        update(ProviderConnection)
+        .where(ProviderConnection.id == conn_id, ProviderConnection.user_id == user_id)
+        .values(**values)
+    )
     db.commit()
 
 

@@ -22,15 +22,6 @@ from app.worker.dispatch import JobDispatcher
 router = APIRouter(prefix="/garmin", tags=["garmin"], dependencies=[Depends(csrf_protect)])
 
 
-def enqueue(db: Session, job: SyncJob, dispatcher: JobDispatcher) -> SyncJob:
-    try:
-        dispatcher.enqueue(job.id)
-    except Exception:  # noqa: BLE001 - Broker unreachable
-        jobs.fail_job(db, job, "unavailable", "Background processing is currently unavailable.")
-    db.refresh(job)
-    return job
-
-
 def _out(conn: ProviderConnection | None) -> ConnectionOut:
     if conn is None:
         return ConnectionOut(status="disconnected")
@@ -102,11 +93,8 @@ def start_sync(
     conn = connections.get_connection(db, user.id)
     if conn is None or conn.status != "connected":
         raise HTTPException(status.HTTP_409_CONFLICT, ERROR_MESSAGES["not_connected"])
-    try:
-        job = jobs.create_job(db, user.id, "garmin_sync")
-    except jobs.JobAlreadyActiveError:
-        raise HTTPException(status.HTTP_409_CONFLICT, "A sync is already running.") from None
-    return enqueue(db, job, dispatcher)
+    job = jobs.create_job(db, user.id, "garmin_sync")
+    return jobs.enqueue(db, job, dispatcher)
 
 
 @router.delete("", status_code=status.HTTP_204_NO_CONTENT)

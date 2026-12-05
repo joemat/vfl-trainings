@@ -58,7 +58,7 @@ function Dashboard({ session, onLoggedOut }: { session: SessionInfo; onLoggedOut
   const [loading, setLoading] = useState(true);
   const [jobs, setJobs] = useState<Job[] | null>(null);
   const [connection, setConnection] = useState<Connection | null>(null);
-  const hadActive = useRef(false);
+  const watched = useRef(new Set<string>());
 
   const handleAuth = useCallback((err: unknown) => {
     if (err instanceof ApiError && err.status === 401) onLoggedOut();
@@ -88,20 +88,35 @@ function Dashboard({ session, onLoggedOut }: { session: SessionInfo; onLoggedOut
   useEffect(() => { void loadEfforts(period); }, [period, loadEfforts]);
   useEffect(() => { void loadJobs(); void loadConnection(); }, [loadJobs, loadConnection]);
 
+  const refreshResults = useCallback(() => {
+    void loadEfforts(period);
+    void loadConnection();
+  }, [loadEfforts, loadConnection, period]);
+
+  // A job that finished is detected from observed state changes: ids of non-terminal jobs are
+  // remembered and results are reloaded once any of them turns terminal.
+  useEffect(() => {
+    if (!jobs) return;
+    let finished = false;
+    for (const j of jobs) {
+      if (j.status === "queued" || j.status === "running") watched.current.add(j.id);
+      else if (watched.current.delete(j.id)) finished = true;
+    }
+    if (finished) refreshResults();
+  }, [jobs, refreshResults]);
+
   const active = jobs?.some((j) => j.status === "queued" || j.status === "running") ?? false;
   useEffect(() => {
-    if (!active) {
-      if (hadActive.current) {
-        hadActive.current = false;
-        void loadEfforts(period);
-        void loadConnection();
-      }
-      return;
-    }
-    hadActive.current = true;
+    if (!active) return;
     const id = window.setInterval(() => void loadJobs(), POLL_MS);
     return () => window.clearInterval(id);
-  }, [active, loadJobs, loadEfforts, loadConnection, period]);
+  }, [active, loadJobs]);
+
+  // A job may already be finished when the first poll happens, so refresh right away as well.
+  const onJobStarted = useCallback(() => {
+    void loadJobs();
+    refreshResults();
+  }, [loadJobs, refreshResults]);
 
   const syncing = jobs?.some((j) => j.kind === "garmin_sync" && (j.status === "queued" || j.status === "running")) ?? false;
 
@@ -124,8 +139,8 @@ function Dashboard({ session, onLoggedOut }: { session: SessionInfo; onLoggedOut
       <div className="grid">
         <GarminPanel connection={connection} syncing={syncing}
           onChange={() => { void loadConnection(); void loadJobs(); }}
-          onSyncStarted={() => void loadJobs()} />
-        <ImportPanel onStarted={() => void loadJobs()} />
+          onSyncStarted={onJobStarted} />
+        <ImportPanel onStarted={onJobStarted} />
         <JobsPanel jobs={jobs} />
         <AccountPanel email={session.user.email} onLoggedOut={onLoggedOut}
           onDataDeleted={() => { void loadEfforts(period); void loadJobs(); }} />

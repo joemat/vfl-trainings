@@ -9,19 +9,20 @@ from app.analysis.best_efforts import TrackPoint
 # Stable error codes -> fixed, secret-free user messages. Raw error texts from the library
 # are never stored or returned.
 ERROR_MESSAGES: dict[str, str] = {
-    "auth_failed": "Garmin login failed. Please check your credentials.",
+    "auth_failed": "Provider login failed. Please check your credentials.",
     "mfa_invalid": "The verification code was not accepted. Please try again.",
     "mfa_expired": "The MFA login has expired. Please restart the connection.",
     "rate_limited": (
-        "Garmin is limiting or blocking requests. Please try again later or import FIT files."
+        "The provider is limiting or blocking requests. Please try again later or import FIT files."
     ),
     "unavailable": (
-        "Garmin is currently unreachable or rejects the unofficial integration "
+        "The provider is currently unreachable or rejects the unofficial integration "
         "(e.g. bot protection/CAPTCHA). Please try again later or import FIT files."
     ),
-    "not_connected": "No Garmin connection. Please connect first.",
-    "session_expired": "The Garmin session has expired. Please reconnect.",
+    "not_connected": "No provider connection. Please connect first.",
+    "session_expired": "The provider session has expired. Please reconnect.",
     "invalid_file": "The file is not a valid FIT activity file.",
+    "interrupted": "The job was interrupted or timed out. Please try again.",
     "internal": "Unexpected error. Please try again later.",
 }
 
@@ -47,7 +48,6 @@ class ActivitySummary:
 
 @dataclass(slots=True)
 class ActivityDetails:
-    summary: ActivitySummary
     points: list[TrackPoint]
 
 

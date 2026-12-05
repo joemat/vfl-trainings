@@ -113,14 +113,7 @@ class _GarminSession:
             raise ProviderError("invalid_file") from None
         except Exception as exc:  # noqa: BLE001
             raise _map_error(exc) from None
-        summary = ActivitySummary(
-            external_id,
-            parsed.activity_type,
-            parsed.start_time,
-            parsed.duration_s,
-            parsed.distance_m,
-        )
-        return ActivityDetails(summary, parsed.points)
+        return ActivityDetails(parsed.points)
 
     def export_tokens(self) -> str:
         return str(self._api.client.dumps())

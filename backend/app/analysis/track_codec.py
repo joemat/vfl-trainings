@@ -22,6 +22,7 @@ def encode(times: list[float], distances: list[float]) -> bytes:
 
 
 def decode(data: bytes) -> tuple[list[float], list[float]]:
+    """Inverse of `encode`; tracks are stored for future analyses (currently used by tests)."""
     d = zlib.decompressobj()
     raw = d.decompress(data, MAX_POINTS * 16 + 1)
     if len(raw) > MAX_POINTS * 16 or len(raw) % 16:

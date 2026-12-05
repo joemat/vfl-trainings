@@ -10,7 +10,9 @@ from datetime import timedelta
 from functools import partial
 from typing import TypeVar
 
-from sqlalchemy import select
+from celery.exceptions import SoftTimeLimitExceeded
+from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.analysis.activity_types import is_running
@@ -23,11 +25,17 @@ from app.security.crypto import TokenCipher
 from app.services import connections
 from app.services.ingestion import existing_external_ids, ingest_activity
 from app.services.periods import sync_window
+from app.worker.dispatch import JobDispatcher
 
 logger = logging.getLogger(__name__)
 T = TypeVar("T")
 ACTIVE = ("queued", "running")
-STALE_AFTER = timedelta(minutes=45)
+# Celery limits (see worker/celery_app.py). A running job older than the hard limit has
+# lost its worker; a queued job that was never picked up for much longer is lost as well.
+TASK_SOFT_TIME_LIMIT_S = 25 * 60
+TASK_TIME_LIMIT_S = 30 * 60
+RUNNING_STALE_AFTER = timedelta(seconds=TASK_TIME_LIMIT_S)
+QUEUED_STALE_AFTER = timedelta(minutes=45)
 
 
 class JobAlreadyActiveError(Exception):
@@ -42,19 +50,49 @@ def create_job(
     payload_name: str | None = None,
 ) -> SyncJob:
     if kind == "garmin_sync":
-        active = db.scalars(
-            select(SyncJob).where(
-                SyncJob.user_id == user_id,
-                SyncJob.kind == kind,
-                SyncJob.status.in_(ACTIVE),
-                SyncJob.created_at > utcnow() - STALE_AFTER,
-            )
-        ).first()
-        if active is not None:
-            raise JobAlreadyActiveError
+        reap_stale_jobs(db, user_id)
     job = SyncJob(user_id=user_id, kind=kind, payload=payload, payload_name=payload_name)
     db.add(job)
+    try:
+        db.commit()
+    except IntegrityError:  # partial unique index: one active sync per user
+        db.rollback()
+        raise JobAlreadyActiveError from None
+    return job
+
+
+def reap_stale_jobs(db: Session, user_id: uuid.UUID | None = None) -> int:
+    """Marks jobs whose worker is gone as failed, so they no longer block new ones."""
+    now = utcnow()
+    count = 0
+    for status, column, age in (
+        ("running", SyncJob.started_at, RUNNING_STALE_AFTER),
+        ("queued", SyncJob.created_at, QUEUED_STALE_AFTER),
+    ):
+        stmt = (
+            update(SyncJob)
+            .where(SyncJob.status == status, column < now - age)
+            .values(
+                status="failed",
+                error_code="interrupted",
+                message=ERROR_MESSAGES["interrupted"],
+                finished_at=now,
+                payload=None,
+            )
+        )
+        if user_id is not None:
+            stmt = stmt.where(SyncJob.user_id == user_id)
+        count += db.execute(stmt).rowcount  # type: ignore[attr-defined]
     db.commit()
+    return count
+
+
+def enqueue(db: Session, job: SyncJob, dispatcher: JobDispatcher) -> SyncJob:
+    try:
+        dispatcher.enqueue(job.id)
+    except Exception:  # noqa: BLE001 - Broker unreachable
+        fail_job(db, job, "unavailable", "Background processing is currently unavailable.")
+    db.refresh(job)
     return job
 
 
@@ -114,23 +152,46 @@ def run_job(
 ) -> None:
     with session_factory() as db:
         job = db.get(SyncJob, job_id)
-        if job is None or job.status != "queued":
+        if job is None:
             return
-        job.status = "running"
-        job.started_at = utcnow()
+        if job.status == "running":
+            # Redelivery after a worker died (acks_late): only a job past the time limit is dead.
+            if job.started_at is not None and job.started_at < utcnow() - RUNNING_STALE_AFTER:
+                _fail_safely(db, job_id, "interrupted")
+            return
+        claimed = db.execute(
+            update(SyncJob)
+            .where(SyncJob.id == job_id, SyncJob.status == "queued")
+            .values(status="running", started_at=utcnow())
+        )
         db.commit()
+        if claimed.rowcount != 1:  # type: ignore[attr-defined]
+            return
+        db.refresh(job)
         try:
             if job.kind == "garmin_sync":
                 _run_garmin_sync(db, job, provider, cipher, settings, sleep)
             else:
                 _run_fit_import(db, job)
         except ProviderError as exc:
-            db.rollback()
-            fail_job(db, job, exc.code)
+            _fail_safely(db, job_id, exc.code)
+        except SoftTimeLimitExceeded:
+            _fail_safely(db, job_id, "interrupted")
         except Exception as exc:  # noqa: BLE001
-            db.rollback()
-            logger.error("Job %s fehlgeschlagen: %s", job_id, type(exc).__name__)
-            fail_job(db, job, "internal")
+            logger.error("Job %s failed: %s", job_id, type(exc).__name__)
+            _fail_safely(db, job_id, "internal")
+
+
+def _fail_safely(db: Session, job_id: uuid.UUID, code: str) -> None:
+    """Marks the job as failed; never raises (the rows may be gone after a deletion)."""
+    try:
+        db.rollback()
+        job = db.get(SyncJob, job_id)
+        if job is not None and job.status in ACTIVE:
+            fail_job(db, job, code)
+    except Exception as exc:  # noqa: BLE001
+        db.rollback()
+        logger.error("Job %s could not be marked as failed: %s", job_id, type(exc).__name__)
 
 
 def _finish(db: Session, job: SyncJob, message: str | None = None) -> None:
@@ -242,13 +303,12 @@ def _run_garmin_sync(
     except ProviderError as exc:
         # Partial results are kept; the error is reported clearly to the user.
         db.rollback()
-        connections.mark_error(db, conn, exc.code)
+        connections.mark_error(db, conn.user_id, conn.id, exc.code)
         fail_job(db, job, exc.code)
         return
 
-    connections.save_tokens(db, conn, session.export_tokens(), cipher)
-    conn.last_synced_at = utcnow()
-    conn.last_error_code = None
+    # Skipped (no-op) if the user disconnected during the run.
+    connections.save_tokens(db, conn.id, job.user_id, session.export_tokens(), cipher)
     _finish(
         db,
         job,

@@ -3,6 +3,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app.providers.base import ProviderError
+from app.services.jobs import JobAlreadyActiveError
 
 _STATUS = {
     "auth_failed": 400,
@@ -22,6 +23,12 @@ def install_error_handlers(app: FastAPI) -> None:
     async def provider_error(_: Request, exc: ProviderError) -> JSONResponse:
         return JSONResponse(
             {"detail": exc.message, "code": exc.code}, status_code=_STATUS.get(exc.code, 500)
+        )
+
+    @app.exception_handler(JobAlreadyActiveError)
+    async def job_active(_: Request, __: JobAlreadyActiveError) -> JSONResponse:
+        return JSONResponse(
+            {"detail": "A sync is already running.", "code": "job_active"}, status_code=409
         )
 
     @app.exception_handler(RequestValidationError)

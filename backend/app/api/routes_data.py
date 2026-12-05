@@ -16,7 +16,6 @@ from sqlalchemy.orm import Session
 
 from app.analysis.best_efforts import TARGET_DISTANCES_M
 from app.api.deps import csrf_protect, current_user, get_dispatcher, limit
-from app.api.routes_garmin import enqueue
 from app.api.schemas import (
     ActivityDetailOut,
     ActivityListOut,
@@ -69,7 +68,7 @@ def import_fit(
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "This is not a FIT file.")
     name = (file.filename or "aktivitaet.fit").replace("\\", "/").split("/")[-1][:100]
     job = jobs.create_job(db, user.id, "fit_import", payload=data, payload_name=name)
-    return enqueue(db, job, dispatcher)
+    return jobs.enqueue(db, job, dispatcher)
 
 
 @jobs_router.get("", response_model=list[JobOut])

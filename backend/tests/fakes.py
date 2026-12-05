@@ -43,7 +43,7 @@ class FakeSession:
             raise ProviderError(self.p.fetch_failures.pop(0))
         for summary, points in self.p.activities:
             if summary.external_id == external_id:
-                return ActivityDetails(summary, points)
+                return ActivityDetails(points)
         raise ProviderError("invalid_file")
 
     def export_tokens(self) -> str:

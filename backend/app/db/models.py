@@ -13,6 +13,7 @@ from sqlalchemy import (
     String,
     UniqueConstraint,
     Uuid,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -134,6 +135,14 @@ class SyncJob(Base):
     __tablename__ = "sync_jobs"
     __table_args__ = (
         Index("ix_sync_jobs_user_id_created_at", "user_id", "created_at"),
+        # At most one active Garmin sync per user (race-free).
+        Index(
+            "uq_sync_jobs_active_garmin_sync",
+            "user_id",
+            unique=True,
+            sqlite_where=text("kind = 'garmin_sync' AND status IN ('queued','running')"),
+            postgresql_where=text("kind = 'garmin_sync' AND status IN ('queued','running')"),
+        ),
         CheckConstraint("kind IN ('garmin_sync','fit_import')", name="kind"),
         CheckConstraint("status IN ('queued','running','succeeded','failed')", name="status"),
     )
