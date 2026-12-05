@@ -1,0 +1,51 @@
+x-backend: &backend
+  build: ./backend
+  environment: &backend-env
+    APP_ENV: ${APP_ENV:-development}
+    DATABASE_URL: postgresql+psycopg://laufzeiten:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD in .env setzen}@db:5432/laufzeiten
+    REDIS_URL: redis://redis:6379/0
+    TOKEN_ENCRYPTION_KEY: ${TOKEN_ENCRYPTION_KEY:?TOKEN_ENCRYPTION_KEY in .env setzen}
+    ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5173,http://localhost:8000}
+    COOKIE_SECURE: ${COOKIE_SECURE:-false}
+  depends_on:
+    db: { condition: service_healthy }
+    redis: { condition: service_started }
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: laufzeiten
+      POSTGRES_DB: laufzeiten
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD in .env setzen}
+    volumes: [dbdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U laufzeiten"]
+      interval: 5s
+      retries: 10
+  redis:
+    image: redis:7-alpine
+  migrate:
+    <<: *backend
+    command: alembic upgrade head
+    restart: "no"
+  backend:
+    <<: *backend
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000
+    ports: ["127.0.0.1:8000:8000"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+  worker:
+    <<: *backend
+    command: celery -A app.worker.celery_app worker --loglevel=info --concurrency=2
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+  frontend:
+    build: ./frontend
+    environment:
+      BACKEND_URL: http://backend:8000
+    ports: ["127.0.0.1:5173:5173"]
+    depends_on: [backend]
+
+volumes:
+  dbdata:
