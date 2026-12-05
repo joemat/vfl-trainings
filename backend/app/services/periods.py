@@ -15,7 +15,7 @@ class Period:
 
 
 def resolve_period(key: str, now: datetime | None = None) -> Period:
-    """Zeiträume in UTC. 'last_calendar_year' = voriges Kalenderjahr (1.1. bis 31.12., UTC)."""
+    """Periods in UTC. 'last_calendar_year' = previous calendar year (1 Jan to 31 Dec, UTC)."""
     now = (now or datetime.now(UTC)).astimezone(UTC)
     if key == PERIOD_LAST_365:
         start = now - timedelta(days=365)
@@ -33,10 +33,10 @@ def resolve_period(key: str, now: datetime | None = None) -> Period:
             datetime(year + 1, 1, 1, tzinfo=UTC),
             f"Kalenderjahr {year} (01.01.{year} – 31.12.{year})",
         )
-    raise ValueError(f"Unbekannter Zeitraum: {key}")
+    raise ValueError(f"Unknown period: {key}")
 
 
 def sync_window(now: datetime | None = None) -> tuple[datetime, datetime]:
-    """Abrufzeitraum der Synchronisierung: deckt beide Auswertungszeiträume ab."""
+    """Fetch period of the sync: covers both analysis periods."""
     now = (now or datetime.now(UTC)).astimezone(UTC)
     return datetime(now.year - 1, 1, 1, tzinfo=UTC), now

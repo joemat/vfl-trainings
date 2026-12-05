@@ -38,8 +38,8 @@ from app.services.periods import resolve_period
 from app.worker.dispatch import JobDispatcher
 
 TIME_DEFINITION = (
-    "Zeit = verstrichene Zeit zwischen Start und Ende des Abschnitts (inkl. Pausen im Abschnitt). "
-    "Die Distanz wird zwischen Trackpunkten interpoliert."
+    "Time = elapsed time between the start and end of the segment (including pauses within it). "
+    "Distance is interpolated between track points."
 )
 
 protected = [Depends(csrf_protect)]
@@ -64,9 +64,9 @@ def import_fit(
 ) -> SyncJob:
     data = file.file.read(settings.max_fit_upload_bytes + 1)
     if len(data) > settings.max_fit_upload_bytes:
-        raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "Die Datei ist zu groß.")
+        raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "The file is too large.")
     if len(data) < 14 or data[8:12] != b".FIT":
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Das ist keine FIT-Datei.")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "This is not a FIT file.")
     name = (file.filename or "aktivitaet.fit").replace("\\", "/").split("/")[-1][:100]
     job = jobs.create_job(db, user.id, "fit_import", payload=data, payload_name=name)
     return enqueue(db, job, dispatcher)
@@ -83,7 +83,7 @@ def get_job(
 ) -> SyncJob:
     job = jobs.get_job(db, user.id, job_id)
     if job is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Job nicht gefunden.")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Job not found.")
     return job
 
 
@@ -136,7 +136,7 @@ def get_activity(
 ) -> ActivityDetailOut:
     activity = queries.get_activity(db, user.id, activity_id)
     if activity is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Aktivität nicht gefunden.")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Activity not found.")
     efforts = [
         {
             "distance_m": e.target_distance_m,
@@ -168,7 +168,7 @@ def delete_account(
     settings: Settings = Depends(get_settings),
 ) -> Response:
     if not verify_password(user.password_hash, body.password.get_secret_value()):
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Passwort ist falsch.")
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Password is incorrect.")
     account.delete_account(db, user.id)
     response = Response(status_code=status.HTTP_204_NO_CONTENT)
     response.delete_cookie(settings.session_cookie_name, path="/")

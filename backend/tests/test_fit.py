@@ -79,7 +79,7 @@ def test_fit_non_running_and_invalid_files_fail_with_clear_message(client):
     client.register("bad@example.com")
     r = upload(client, steady_fit(recent(), 8.0, 3000, sport=2))
     job = client.get(f"/jobs/{r.json()['id']}").json()
-    assert job["status"] == "failed" and "Laufaktivität" in job["message"]
+    assert job["status"] == "failed" and "running activity" in job["message"]
     assert upload(client, b"not a fit file at all").status_code == 422
     garbage = b"\x0e\x20\x00\x00\x10\x00\x00\x00.FIT\x00\x00" + b"\x00" * 20
     job = client.get(f"/jobs/{upload(client, garbage).json()['id']}").json()

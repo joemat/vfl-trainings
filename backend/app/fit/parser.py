@@ -1,4 +1,4 @@
-"""Anbieterneutraler FIT-Parser (fitdecode). Liest Sitzung und Records einer Aktivitätsdatei."""
+"""Provider-neutral FIT parser (fitdecode). Reads the session and records of an activity file."""
 
 import io
 import logging
@@ -17,7 +17,7 @@ _SPORT_RUNNING = "running"
 
 
 class FitParseError(Exception):
-    """Datei ist keine auswertbare FIT-Aktivität. Meldung ist nutzerfreundlich und unkritisch."""
+    """File is not an analyzable FIT activity. Message is user-friendly and harmless."""
 
 
 @dataclass(slots=True)
@@ -70,7 +70,7 @@ def parse_fit(data: bytes) -> ParsedFit:
                     continue
                 if frame.name == "record":
                     if len(points) >= MAX_RECORDS:
-                        raise FitParseError("Die FIT-Datei enthält zu viele Datenpunkte.")
+                        raise FitParseError("The FIT file contains too many data points.")
                     ts = _as_utc(frame.get_value("timestamp", fallback=None))
                     if ts is None:
                         continue
@@ -98,12 +98,12 @@ def parse_fit(data: bytes) -> ParsedFit:
     except FitParseError:
         raise
     except (fitdecode.FitError, ValueError, KeyError, OverflowError, struct_error) as exc:
-        logger.info("FIT-Datei nicht lesbar: %s", type(exc).__name__)
-        raise FitParseError("Die Datei ist keine gültige FIT-Datei.") from exc
+        logger.info("FIT file not readable: %s", type(exc).__name__)
+        raise FitParseError("The file is not a valid FIT file.") from exc
 
     start = session.get("start_time") or first_ts
     if not isinstance(start, datetime):
-        raise FitParseError("Die FIT-Datei enthält keine Aktivität mit Startzeit.")
+        raise FitParseError("The FIT file contains no activity with a start time.")
     elapsed = session.get("elapsed")
     if not isinstance(elapsed, float):
         elapsed = (last_ts - first_ts).total_seconds() if first_ts and last_ts else 0.0

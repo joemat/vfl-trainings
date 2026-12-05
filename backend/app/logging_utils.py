@@ -1,4 +1,4 @@
-"""Redaktion von Geheimnissen in Logs und Fehlermeldungen."""
+"""Redaction of secrets in logs and error messages."""
 
 import logging
 import re
@@ -31,12 +31,12 @@ class RedactingFilter(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
         try:
             message = record.getMessage()
-        except Exception:  # noqa: BLE001 - kaputte Format-Argumente dürfen nichts leaken
+        except Exception:  # noqa: BLE001 - broken format arguments must not leak anything
             message = str(record.msg)
         record.msg = redact(message)
         record.args = None
         if record.exc_info:
-            # Tracebacks können Geheimnisse enthalten (z. B. Request-Daten): nur Typ behalten.
+            # Tracebacks can contain secrets (e.g. request data): keep only the type.
             record.exc_text = f"{record.exc_info[0].__name__ if record.exc_info[0] else 'Error'}"
             record.exc_info = None
         return True

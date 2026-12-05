@@ -20,14 +20,14 @@ class Base(DeclarativeBase):
 
 
 class UTCDateTime(TypeDecorator[datetime]):
-    """Zeitstempel mit Zeitzone; liefert immer tz-aware UTC (auch unter SQLite)."""
+    """Timestamp with time zone; always returns tz-aware UTC (also under SQLite)."""
 
     impl = DateTime(timezone=True)
     cache_ok = True
 
     def process_bind_param(self, value: datetime | None, dialect: Dialect) -> datetime | None:
         if value is not None and value.tzinfo is None:
-            raise ValueError("Naive datetime nicht erlaubt")
+            raise ValueError("Naive datetime not allowed")
         return value.astimezone(UTC) if value is not None else None
 
     def process_result_value(self, value: datetime | None, dialect: Dialect) -> datetime | None:

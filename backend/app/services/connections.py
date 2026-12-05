@@ -1,4 +1,4 @@
-"""Garmin-Verbindung je Nutzer. Alle Abfragen sind auf user_id eingeschränkt."""
+"""Garmin connection per user. All queries are restricted to user_id."""
 
 import logging
 import uuid
@@ -63,7 +63,7 @@ def connect(
     cipher: TokenCipher,
     settings: Settings,
 ) -> ProviderConnection:
-    """Meldet bei Garmin an. Das Passwort wird nicht gespeichert und nicht geloggt."""
+    """Logs in to Garmin. The password is neither stored nor logged."""
     result = provider.connect(email, password)
     return _store(db, user_id, result, cipher, settings)
 
@@ -89,7 +89,7 @@ def complete_mfa(
         db.delete(conn)
         db.commit()
         raise ProviderError("mfa_expired") from None
-    result = provider.complete_mfa(state, code)  # bei falschem Code bleibt der Zustand bestehen
+    result = provider.complete_mfa(state, code)  # the state is kept if the code is wrong
     return _store(db, user_id, result, cipher, settings)
 
 
@@ -118,7 +118,7 @@ def mark_error(db: Session, conn: ProviderConnection, code: str) -> None:
 def disconnect(
     db: Session, user_id: uuid.UUID, provider: ActivityProvider, cipher: TokenCipher
 ) -> None:
-    """Trennt die Verbindung und löscht Tokens/MFA-Zustand (die ganze Zeile)."""
+    """Disconnects and deletes tokens/MFA state (the whole row)."""
     conn = get_connection(db, user_id)
     if conn is None:
         return
@@ -136,5 +136,5 @@ def disconnect(
     db.commit()
     try:
         provider.disconnect(tokens)
-    except Exception as exc:  # noqa: BLE001 - lokal ist bereits alles gelöscht
+    except Exception as exc:  # noqa: BLE001 - everything is already deleted locally
         logger.warning("Provider-Disconnect fehlgeschlagen: %s", type(exc).__name__)

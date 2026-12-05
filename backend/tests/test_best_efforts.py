@@ -28,16 +28,16 @@ def test_constant_pace_all_distances():
 
 
 def test_interpolates_between_sparse_points():
-    # Punkte nur alle 30 s / 120 m: 1000 m liegt zwischen zwei Punkten.
+    # Points only every 30 s / 120 m: 1000 m lies between two points.
     _, efforts = analyze_points(steady(4.0, 3000, step_s=30))
     assert efforts[1000].duration_s == pytest.approx(250.0)
 
 
 def test_sliding_window_finds_fast_part_not_aligned_to_km():
-    pts = [TrackPoint(i * 1.0, i * 3.0) for i in range(0, 501)]  # 0-1500 m bei 3 m/s
+    pts = [TrackPoint(i * 1.0, i * 3.0) for i in range(0, 501)]  # 0-1500 m at 3 m/s
     t_end = pts[-1].time_s
     d_end = pts[-1].distance_m
-    pts += [TrackPoint(t_end + i, d_end + i * 5.0) for i in range(1, 401)]  # 2000 m bei 5 m/s
+    pts += [TrackPoint(t_end + i, d_end + i * 5.0) for i in range(1, 401)]  # 2000 m at 5 m/s
     pts += [TrackPoint(pts[-1].time_s + i, pts[-1].distance_m + 3.0 * i) for i in range(1, 301)]
     _, efforts = analyze_points(pts)
     assert efforts[1000].duration_s == pytest.approx(200.0)
@@ -69,10 +69,10 @@ def test_invalid_points_are_dropped():
         TrackPoint(1, 4),  # doppelter Zeitstempel
         TrackPoint(None, 10),
         TrackPoint(float("nan"), 12),
-        TrackPoint(0.5, 2),  # Zeit rückwärts
+        TrackPoint(0.5, 2),  # time goes backwards
         TrackPoint(2, None),  # Distanz fehlt
         TrackPoint(3, 12),
-        TrackPoint(4, 8),  # Distanz fällt
+        TrackPoint(4, 8),  # distance decreases
         TrackPoint(5, float("inf")),
     ] + [TrackPoint(5 + i, 12 + 4.0 * i) for i in range(1, 300)]
     track = resolve_track(pts)
@@ -90,7 +90,7 @@ def test_gps_jump_cannot_create_unrealistic_best_effort():
     second = [TrackPoint(t + 1 + i, d + 2000.0 + 3.0 * i) for i in range(1, 801)]
     track, efforts = analyze_points(first + jump + second)
     assert efforts[1000].duration_s == pytest.approx(1000 / 3.0)
-    # Ohne Sprungerkennung wären 5 km in ~8 min möglich; getrennt gibt es keine 5-km-Bestzeit.
+    # Without jump detection 5 km in ~8 min would be possible; split, there is no 5 km best time.
     assert 5000 not in efforts
     assert len(split_sections(track.times, track.distances)) == 2
 

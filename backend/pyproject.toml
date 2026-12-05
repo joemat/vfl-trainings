@@ -1,7 +1,7 @@
 [project]
 name = "laufbestzeiten"
 version = "0.1.0"
-description = "Laufbestzeiten-Analyse aus Garmin-Connect-Aktivitäten und FIT-Dateien"
+description = "Best-time analysis from Garmin Connect activities and FIT files"
 requires-python = ">=3.11"
 dependencies = [
   "fastapi>=0.115",

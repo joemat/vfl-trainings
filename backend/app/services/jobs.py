@@ -1,4 +1,4 @@
-"""Anlegen und Ausführen von Hintergrundjobs (Garmin-Sync, FIT-Import)."""
+"""Creating and running background jobs (Garmin sync, FIT import)."""
 
 import hashlib
 import logging
@@ -89,9 +89,9 @@ def with_backoff(
     base_seconds: float,
     sleep: Callable[[float], None] = time.sleep,
 ) -> T:
-    """Wiederholt nur vorübergehende Fehler ('unavailable') mit exponentiellem Backoff + Jitter.
+    """Retries only transient errors ('unavailable') with exponential backoff + jitter.
 
-    Rate-Limits und Authentifizierungsfehler werden nie wiederholt.
+    Rate limits and authentication errors are never retried.
     """
     for attempt in range(attempts):
         try:
@@ -150,7 +150,7 @@ def _run_fit_import(db: Session, job: SyncJob) -> None:
         return
     job.activities_found = 1
     if not is_running(parsed.activity_type):
-        fail_job(db, job, "not_running", "Die Datei enthält keine Laufaktivität.")
+        fail_job(db, job, "not_running", "The file contains no running activity.")
         return
     result = ingest_activity(
         db,
@@ -165,10 +165,10 @@ def _run_fit_import(db: Session, job: SyncJob) -> None:
     )
     if result.outcome == "duplicate":
         job.activities_skipped = 1
-        _finish(db, job, "Diese Aktivität ist bereits vorhanden.")
+        _finish(db, job, "This activity already exists.")
     elif result.outcome == "no_track":
         job.activities_imported = 1
-        _finish(db, job, "Importiert, aber ohne Zeit/Distanz-Trackdaten: keine Bestzeiten möglich.")
+        _finish(db, job, "Imported, but without time/distance track data: no best times possible.")
     else:
         job.activities_imported = 1
         _finish(db, job)
@@ -214,7 +214,7 @@ def _run_garmin_sync(
 
         for i, summary in enumerate(todo):
             if i:
-                sleep(settings.sync_request_delay_seconds)  # keine aggressive Abrufschleife
+                sleep(settings.sync_request_delay_seconds)  # no aggressive polling loop
             try:
                 details = retry(partial(session.fetch_activity_details, summary.external_id))
             except ProviderError as exc:
@@ -240,7 +240,7 @@ def _run_garmin_sync(
                 job.activities_skipped += 1
             db.commit()
     except ProviderError as exc:
-        # Teilergebnisse bleiben erhalten; Fehler wird dem Nutzer klar gemeldet.
+        # Partial results are kept; the error is reported clearly to the user.
         db.rollback()
         connections.mark_error(db, conn, exc.code)
         fail_job(db, job, exc.code)
@@ -252,8 +252,8 @@ def _run_garmin_sync(
     _finish(
         db,
         job,
-        f"Es wurden maximal {settings.sync_max_new_activities} neue Aktivitäten verarbeitet. "
-        "Bitte erneut synchronisieren, um weitere zu laden."
+        f"At most {settings.sync_max_new_activities} new activities were processed. "
+        "Please sync again to load more."
         if limited
         else None,
     )

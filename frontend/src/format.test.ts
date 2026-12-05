@@ -13,6 +13,6 @@ describe("format", () => {
   });
   it("formats distance", () => {
     expect(formatKm(5000)).toBe("5 km");
-    expect(formatKm(10450)).toBe("10,45 km");
+    expect(formatKm(10450)).toBe("10.45 km");
   });
 });

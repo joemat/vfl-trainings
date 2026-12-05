@@ -12,8 +12,8 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://laufzeiten:laufzeiten@localhost:5432/laufzeiten"
     redis_url: str = "redis://localhost:6379/0"
 
-    # Komma-getrennte, urlsafe-base64-kodierte 32-Byte-Schlüssel. Der erste verschlüsselt,
-    # alle werden zum Entschlüsseln probiert (Schlüsselrotation).
+    # Comma-separated, urlsafe-base64-encoded 32-byte keys. The first one encrypts,
+    # all are tried for decryption (key rotation).
     token_encryption_keys: str = Field(default="", alias="TOKEN_ENCRYPTION_KEY")
 
     cookie_secure: bool | None = None
@@ -48,7 +48,7 @@ class Settings(BaseSettings):
             if not self.token_encryption_keys:
                 raise ValueError("TOKEN_ENCRYPTION_KEY muss in Produktion gesetzt sein.")
             if not self.effective_cookie_secure:
-                raise ValueError("COOKIE_SECURE darf in Produktion nicht deaktiviert sein.")
+                raise ValueError("COOKIE_SECURE must not be disabled in production.")
         return self
 
 

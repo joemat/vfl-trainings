@@ -1,8 +1,8 @@
-"""Anwendungsseitige Verschlüsselung (AES-256-GCM) für Garmin-Tokens.
+"""Application-level encryption (AES-256-GCM) for Garmin tokens.
 
-Der Schlüssel kommt ausschließlich aus der Konfiguration (Umgebung/Secret-Store), nie aus der
-Datenbank. Die Nutzer-ID wird als Associated Data gebunden: Ein Chiffrat lässt sich nicht
-einem anderen Nutzer unterschieben.
+The key comes exclusively from the configuration (environment/secret store), never from the
+database. The user ID is bound as associated data: a ciphertext cannot be passed off to
+another user.
 """
 
 import base64
@@ -33,13 +33,13 @@ class TokenCipher:
             try:
                 key = base64.urlsafe_b64decode(raw.encode())
             except ValueError as exc:
-                raise CryptoError("TOKEN_ENCRYPTION_KEY ist nicht gültig base64-kodiert.") from exc
+                raise CryptoError("TOKEN_ENCRYPTION_KEY is not valid base64.") from exc
             if len(key) != 32:
                 raise CryptoError("TOKEN_ENCRYPTION_KEY muss 32 Byte lang sein.")
             self._keys.append(key)
         if not self._keys:
             raise CryptoError(
-                "TOKEN_ENCRYPTION_KEY ist nicht gesetzt. Erzeugen mit: "
+                "TOKEN_ENCRYPTION_KEY is not set. Generate with: "
                 'python -c "from app.security.crypto import generate_key; print(generate_key())"'
             )
 
@@ -61,4 +61,4 @@ class TokenCipher:
                 return AESGCM(key).decrypt(nonce, ct, self._aad(user_id, purpose)).decode()
             except InvalidTag:
                 continue
-        raise CryptoError("Chiffrat konnte nicht entschlüsselt werden.")
+        raise CryptoError("Ciphertext could not be decrypted.")

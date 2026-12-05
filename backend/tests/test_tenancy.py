@@ -65,7 +65,7 @@ def test_garmin_connection_is_per_user(two_users, session_factory, provider):
     alice, bob, _ = two_users
     assert alice.get("/garmin/status").json()["status"] == "connected"
     assert bob.get("/garmin/status").json()["status"] == "disconnected"
-    assert bob.post("/garmin/sync").status_code == 409  # nutzt nicht Alices Verbindung
+    assert bob.post("/garmin/sync").status_code == 409  # does not use Alice's connection
     bob.delete("/garmin")
     assert alice.get("/garmin/status").json()["status"] == "connected"
     assert provider.disconnected_with == []
@@ -125,6 +125,6 @@ def test_mfa_state_of_other_user_is_not_usable(make_client):
 
 def test_sessions_are_not_interchangeable(two_users):
     alice, bob, _ = two_users
-    # Alices CSRF-Token mit Bobs Cookie funktioniert nicht.
+    # Alice's CSRF token does not work with Bob's cookie.
     r = bob.http.post("/api/v1/garmin/sync", headers={"X-CSRF-Token": alice.csrf})
     assert r.status_code == 403

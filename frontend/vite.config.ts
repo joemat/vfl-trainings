@@ -9,7 +9,7 @@ export default defineConfig({
   server: {
     host: true,
     port: 5173,
-    // Gleicher Ursprung für Frontend und API: Sitzungscookie bleibt HttpOnly/SameSite.
+    // Same origin for frontend and API: the session cookie stays HttpOnly/SameSite.
     proxy: { "/api": { target: backend, changeOrigin: false } },
   },
   test: {

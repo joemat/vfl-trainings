@@ -12,23 +12,23 @@ describe("AuthForm", () => {
     const onAuth = vi.fn();
     render(<AuthForm onAuthenticated={onAuth} />);
     const user = userEvent.setup();
-    await user.type(screen.getByLabelText("E-Mail"), "a@b.c");
-    await user.type(screen.getByLabelText("Passwort"), "pw");
-    await user.click(screen.getByRole("button", { name: "Anmelden" }));
+    await user.type(screen.getByLabelText("Email"), "a@b.c");
+    await user.type(screen.getByLabelText("Password"), "pw");
+    await user.click(screen.getByRole("button", { name: "Log in" }));
     await waitFor(() => expect(onAuth).toHaveBeenCalledWith(session));
     expect(localStorage.length + sessionStorage.length).toBe(0);
   });
 
   it("shows the error message and can switch to registration", async () => {
-    vi.spyOn(api, "login").mockRejectedValue(new ApiError("E-Mail oder Passwort ist falsch.", 401));
+    vi.spyOn(api, "login").mockRejectedValue(new ApiError("Incorrect email or password.", 401));
     render(<AuthForm onAuthenticated={() => {}} />);
     const user = userEvent.setup();
-    await user.type(screen.getByLabelText("E-Mail"), "a@b.c");
-    await user.type(screen.getByLabelText("Passwort"), "pw");
-    await user.click(screen.getByRole("button", { name: "Anmelden" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("falsch");
-    await user.click(screen.getByRole("button", { name: /Registrieren/ }));
-    expect(screen.getByRole("heading", { name: "Registrieren" })).toBeInTheDocument();
-    expect(screen.getByText(/Mindestens 12 Zeichen/)).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Email"), "a@b.c");
+    await user.type(screen.getByLabelText("Password"), "pw");
+    await user.click(screen.getByRole("button", { name: "Log in" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Incorrect");
+    await user.click(screen.getByRole("button", { name: /Register/ }));
+    expect(screen.getByRole("heading", { name: "Register" })).toBeInTheDocument();
+    expect(screen.getByText(/At least 12 characters/)).toBeInTheDocument();
   });
 });

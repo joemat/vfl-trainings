@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom/vitest";
 
-// Neuere Node-Versionen überschatten jsdoms Storage; ein Speicher-Stub macht Tests deterministisch.
+// Newer Node versions shadow jsdom's Storage; an in-memory stub keeps tests deterministic.
 for (const name of ["localStorage", "sessionStorage"] as const) {
   if (typeof window[name]?.getItem !== "function") {
     const store = new Map<string, string>();

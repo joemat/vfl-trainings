@@ -3,8 +3,8 @@ import type { BestEfforts } from "../types";
 import ResultCards from "./ResultCards";
 
 const base = {
-  period: { key: "last_365_days" as const, label: "Letzte 365 Tage", start: "", end: "" },
-  time_definition: "Zeit = verstrichene Zeit",
+  period: { key: "last_365_days" as const, label: "Last 365 days", start: "", end: "" },
+  time_definition: "Time = elapsed time",
 };
 const effort = {
   distance_m: 5000, label: "5 km", duration_s: 1250, pace_s_per_km: 250, start_offset_m: 1200,
@@ -28,19 +28,19 @@ describe("ResultCards", () => {
     const card = within(screen.getByRole("article", { name: "5 km" }));
     expect(card.getByText("20:50")).toBeInTheDocument();
     expect(card.getByText("4:10 min/km")).toBeInTheDocument();
-    expect(card.getByText(/01\.03\.2026|1\. März 2026|01\.03\.26/)).toBeInTheDocument();
-    expect(card.getByText("Aktivitätsdetails")).toBeInTheDocument();
-    expect(screen.getAllByText(/Keine Bestzeit im Zeitraum/)).toHaveLength(3);
-    expect(screen.getByText(/verstrichene Zeit/)).toBeInTheDocument();
+    expect(card.getByText(/01\/03\/2026/)).toBeInTheDocument();
+    expect(card.getByText("Activity details")).toBeInTheDocument();
+    expect(screen.getAllByText(/No best time in this period/)).toHaveLength(3);
+    expect(screen.getByText(/elapsed time/)).toBeInTheDocument();
   });
 
   it("shows empty, loading and error states", () => {
     const empty = { ...data, results: data.results.map((r) => ({ ...r, effort: null })) };
     const { rerender } = render(<ResultCards data={empty} loading={false} error={null} />);
-    expect(screen.getByText(/Keine Bestzeiten im gewählten Zeitraum/)).toBeInTheDocument();
+    expect(screen.getByText(/No best times in the selected period/)).toBeInTheDocument();
     rerender(<ResultCards data={null} loading={true} error={null} />);
-    expect(screen.getByText(/werden geladen/)).toBeInTheDocument();
-    rerender(<ResultCards data={null} loading={false} error="Server nicht erreichbar" />);
-    expect(screen.getByRole("alert")).toHaveTextContent("Server nicht erreichbar");
+    expect(screen.getByText(/are loading/)).toBeInTheDocument();
+    rerender(<ResultCards data={null} loading={false} error="Server unreachable" />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Server unreachable");
   });
 });

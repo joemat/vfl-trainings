@@ -1,4 +1,4 @@
-"""Einfaches Fixed-Window-Rate-Limit. Redis, wenn verfügbar; sonst Prozess-lokal."""
+"""Simple fixed-window rate limit. Redis if available; otherwise process-local."""
 
 import threading
 import time
@@ -63,16 +63,16 @@ class RateLimiter:
         key = f"{scope}:{identity}"
         try:
             count = self.backend.hit(key, window_seconds)
-        except Exception:  # noqa: BLE001 - Redis-Ausfall: lokal weiter begrenzen statt öffnen
+        except Exception:  # noqa: BLE001 - Redis outage: keep limiting locally instead of opening up
             count = self._fallback.hit(key, window_seconds)
         if count > limit:
             raise HTTPException(
                 status.HTTP_429_TOO_MANY_REQUESTS,
-                detail="Zu viele Anfragen. Bitte später erneut versuchen.",
+                detail="Too many requests. Please try again later.",
                 headers={"Retry-After": str(window_seconds)},
             )
 
 
 def client_ip(request: Request) -> str:
-    # Bewusst kein X-Forwarded-For: ohne vertrauenswürdigen Proxy wäre es fälschbar.
+    # Deliberately no X-Forwarded-For: without a trusted proxy it could be spoofed.
     return request.client.host if request.client else "unknown"

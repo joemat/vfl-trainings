@@ -1,4 +1,4 @@
-"""Anbieterneutrale Aufnahme von Aktivitäten: Speichern, Bestzeiten berechnen, deduplizieren."""
+"""Provider-neutral ingestion of activities: store, compute best times, deduplicate."""
 
 import uuid
 from collections.abc import Sequence

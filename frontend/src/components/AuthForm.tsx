@@ -20,7 +20,7 @@ export default function AuthForm({ onAuthenticated }: { onAuthenticated: (s: Ses
       setPassword("");
       onAuthenticated(session);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Unerwarteter Fehler.");
+      setError(err instanceof ApiError ? err.message : "Unexpected error.");
     } finally {
       setBusy(false);
     }
@@ -28,29 +28,29 @@ export default function AuthForm({ onAuthenticated }: { onAuthenticated: (s: Ses
 
   return (
     <section className="card auth" aria-labelledby="auth-title">
-      <h2 id="auth-title">{mode === "login" ? "Anmelden" : "Registrieren"}</h2>
+      <h2 id="auth-title">{mode === "login" ? "Log in" : "Register"}</h2>
       <form onSubmit={submit}>
         <label>
-          E-Mail
+          Email
           <input type="email" autoComplete="email" required value={email}
             onChange={(e) => setEmail(e.target.value)} />
         </label>
         <label>
-          Passwort
+          Password
           <input type="password" required minLength={mode === "register" ? 12 : 1}
             autoComplete={mode === "login" ? "current-password" : "new-password"}
             aria-describedby={mode === "register" ? "pw-hint" : undefined}
             value={password} onChange={(e) => setPassword(e.target.value)} />
         </label>
-        {mode === "register" && <p id="pw-hint" className="hint">Mindestens 12 Zeichen.</p>}
+        {mode === "register" && <p id="pw-hint" className="hint">At least 12 characters.</p>}
         {error && <p role="alert" className="error">{error}</p>}
         <button type="submit" disabled={busy}>
-          {busy ? "Bitte warten …" : mode === "login" ? "Anmelden" : "Konto erstellen"}
+          {busy ? "Please wait …" : mode === "login" ? "Log in" : "Create account"}
         </button>
       </form>
       <button type="button" className="link"
         onClick={() => { setMode(mode === "login" ? "register" : "login"); setError(null); }}>
-        {mode === "login" ? "Noch kein Konto? Registrieren" : "Schon registriert? Anmelden"}
+        {mode === "login" ? "No account yet? Register" : "Already registered? Log in"}
       </button>
     </section>
   );

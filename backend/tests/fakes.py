@@ -51,7 +51,7 @@ class FakeSession:
 
 
 class FakeProvider:
-    """Mock-Provider ohne Netzwerk. Verhalten wird über die E-Mail-Adresse gesteuert."""
+    """Mock provider without network. Behavior is controlled via the email address."""
 
     name = "garmin"
 

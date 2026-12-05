@@ -41,9 +41,7 @@ def register(
     try:
         user = auth_service.register_user(db, body.email, body.password.get_secret_value())
     except auth_service.EmailTakenError:
-        raise HTTPException(
-            status.HTTP_409_CONFLICT, "Diese E-Mail ist bereits registriert."
-        ) from None
+        raise HTTPException(status.HTTP_409_CONFLICT, "This email is already registered.") from None
     token, session = auth_service.create_session(db, user.id, settings)
     _set_cookie(response, token, settings)
     return _session_out(user, session)
@@ -62,8 +60,8 @@ def login(
     limiter.check("login-email", auth_service.normalize_email(body.email), 10, 900)
     user = auth_service.authenticate(db, body.email, body.password.get_secret_value())
     if user is None:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "E-Mail oder Passwort ist falsch.")
-    # Alte Sitzung verwerfen (Session-Fixation) und neue ausstellen.
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Email or password is incorrect.")
+    # Discard the old session (session fixation) and issue a new one.
     auth_service.delete_session(db, request.cookies.get(settings.session_cookie_name))
     token, session = auth_service.create_session(db, user.id, settings)
     _set_cookie(response, token, settings)

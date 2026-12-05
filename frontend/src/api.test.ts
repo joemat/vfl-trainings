@@ -28,9 +28,9 @@ describe("api client", () => {
   });
 
   it("translates API errors and network failures", async () => {
-    mockFetch(400, { detail: "Anmeldung bei Garmin fehlgeschlagen.", code: "auth_failed" });
+    mockFetch(400, { detail: "Garmin login failed.", code: "auth_failed" });
     await expect(api.garminConnect("a@b.c", "x")).rejects.toMatchObject({
-      message: "Anmeldung bei Garmin fehlgeschlagen.", status: 400, code: "auth_failed",
+      message: "Garmin login failed.", status: 400, code: "auth_failed",
     });
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("fail")));
     await expect(api.jobs()).rejects.toMatchObject({ code: "network" });

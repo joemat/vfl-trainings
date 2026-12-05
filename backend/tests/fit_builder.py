@@ -1,4 +1,4 @@
-"""Minimaler FIT-Encoder für Tests (record + session, ohne SDK)."""
+"""Minimal FIT encoder for tests (record + session, without SDK)."""
 
 import struct
 from datetime import UTC, datetime

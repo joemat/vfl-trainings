@@ -1,4 +1,4 @@
-"""Provider-Schnittstelle. Der Rest der Anwendung kennt keine Bibliotheksdetails."""
+"""Provider interface. The rest of the application knows no library details."""
 
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -6,24 +6,23 @@ from typing import Literal, Protocol
 
 from app.analysis.best_efforts import TrackPoint
 
-# Stabile Fehlercodes -> feste, geheimnisfreie Nutzermeldungen. Rohe Fehlertexte der Bibliothek
-# werden nie gespeichert oder ausgeliefert.
+# Stable error codes -> fixed, secret-free user messages. Raw error texts from the library
+# are never stored or returned.
 ERROR_MESSAGES: dict[str, str] = {
-    "auth_failed": "Anmeldung bei Garmin fehlgeschlagen. Bitte Zugangsdaten prüfen.",
-    "mfa_invalid": "Der Bestätigungscode wurde nicht akzeptiert. Bitte erneut versuchen.",
-    "mfa_expired": "Die MFA-Anmeldung ist abgelaufen. Bitte die Verbindung neu starten.",
+    "auth_failed": "Garmin login failed. Please check your credentials.",
+    "mfa_invalid": "The verification code was not accepted. Please try again.",
+    "mfa_expired": "The MFA login has expired. Please restart the connection.",
     "rate_limited": (
-        "Garmin begrenzt oder blockiert die Anfragen. Bitte später erneut versuchen "
-        "oder FIT-Dateien importieren."
+        "Garmin is limiting or blocking requests. Please try again later or import FIT files."
     ),
     "unavailable": (
-        "Garmin ist derzeit nicht erreichbar oder lehnt die inoffizielle Anbindung ab "
-        "(z. B. Bot-Schutz/CAPTCHA). Bitte später erneut versuchen oder FIT-Dateien importieren."
+        "Garmin is currently unreachable or rejects the unofficial integration "
+        "(e.g. bot protection/CAPTCHA). Please try again later or import FIT files."
     ),
-    "not_connected": "Keine Garmin-Verbindung vorhanden. Bitte zuerst verbinden.",
-    "session_expired": "Die Garmin-Sitzung ist abgelaufen. Bitte erneut verbinden.",
-    "invalid_file": "Die Datei ist keine gültige FIT-Aktivitätsdatei.",
-    "internal": "Unerwarteter Fehler. Bitte später erneut versuchen.",
+    "not_connected": "No Garmin connection. Please connect first.",
+    "session_expired": "The Garmin session has expired. Please reconnect.",
+    "invalid_file": "The file is not a valid FIT activity file.",
+    "internal": "Unexpected error. Please try again later.",
 }
 
 
@@ -55,15 +54,15 @@ class ActivityDetails:
 @dataclass(frozen=True, slots=True)
 class ConnectResult:
     status: Literal["connected", "mfa_required"]
-    tokens: str | None = None  # serialisierte Sitzung, nur im Speicher; Aufrufer verschlüsselt
-    mfa_state: str | None = None  # serialisierter Zwischenzustand der MFA-Anmeldung
+    tokens: str | None = None  # serialized session, memory only; caller encrypts
+    mfa_state: str | None = None  # serialized intermediate state of the MFA login
 
 
 class ProviderSession(Protocol):
     def sync_activities(self, since: date, until: date) -> list[ActivitySummary]: ...
     def fetch_activity_details(self, external_id: str) -> ActivityDetails: ...
     def export_tokens(self) -> str:
-        """Aktueller Token-Stand (ggf. von der Bibliothek erneuert)."""
+        """Current token state (possibly renewed by the library)."""
         ...
 
 
@@ -71,10 +70,10 @@ class ActivityProvider(Protocol):
     name: str
 
     def connect(self, email: str, password: str) -> ConnectResult:
-        """Anmeldung. Das Passwort wird nicht aufbewahrt. Bei MFA: status='mfa_required'.
+        """Login. The password is not retained. With MFA: status='mfa_required'.
 
-        Garmin sendet den MFA-Code bereits während der Anmeldung; ein separates
-        request_mfa_challenge existiert in der Bibliothek nicht (siehe README).
+        Garmin sends the MFA code during the login itself; a separate
+        request_mfa_challenge does not exist in the library (see README).
         """
         ...
 

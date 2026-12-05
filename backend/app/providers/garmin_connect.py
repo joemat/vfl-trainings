@@ -1,9 +1,9 @@
-"""Adapter für die inoffizielle Bibliothek `garminconnect` (getestet mit 0.3.x).
+"""Adapter for the unofficial library `garminconnect` (tested with 0.3.x).
 
-Belegte Bibliotheksfunktionen: Garmin(email, password, return_on_mfa=True).login(),
-Garmin.resume_login(client_state, code), client.dumps()/loads() (Token-Serialisierung),
-get_activities_by_date(start, end) und download_activity(id, ORIGINAL) (ZIP mit FIT).
-Es werden weder CAPTCHA/MFA noch Rate Limits umgangen.
+Documented library functions: Garmin(email, password, return_on_mfa=True).login(),
+Garmin.resume_login(client_state, code), client.dumps()/loads() (token serialization),
+get_activities_by_date(start, end) and download_activity(id, ORIGINAL) (ZIP with FIT).
+Neither CAPTCHA/MFA nor rate limits are circumvented.
 """
 
 import io
@@ -42,8 +42,8 @@ def _map_error(exc: Exception, *, mfa: bool = False) -> ProviderError:
         return ProviderError("mfa_invalid" if mfa else "auth_failed")
     if isinstance(exc, GarminConnectConnectionError):
         return ProviderError("unavailable")
-    # Nur den Typnamen loggen: Meldungstexte könnten Geheimnisse enthalten.
-    logger.warning("Unerwarteter Garmin-Fehler: %s", type(exc).__name__)
+    # Log only the type name: message texts could contain secrets.
+    logger.warning("Unexpected Garmin error: %s", type(exc).__name__)
     return ProviderError("unavailable")
 
 
@@ -65,7 +65,7 @@ def _extract_fit(archive: bytes) -> bytes:
             with zf.open(members[0]) as fh:
                 data = fh.read(_MAX_FIT_BYTES + 1)
     except zipfile.BadZipFile:
-        # Manche Aktivitäten liefern direkt die FIT-Datei.
+        # Some activities deliver the FIT file directly.
         data = archive
     if len(data) > _MAX_FIT_BYTES:
         raise ProviderError("invalid_file")
@@ -156,7 +156,7 @@ class GarminConnectProvider(ActivityProvider):
 
         try:
             api = Garmin()
-            api.login(tokenstore=tokens)  # JSON-String wird von der Bibliothek erkannt
+            api.login(tokenstore=tokens)  # JSON string is recognized by the library
         except Exception as exc:  # noqa: BLE001
             err = _map_error(exc)
             raise ProviderError(
@@ -165,6 +165,6 @@ class GarminConnectProvider(ActivityProvider):
         return _GarminSession(api)
 
     def disconnect(self, tokens: str | None) -> None:
-        # Die Bibliothek bietet keinen belegten serverseitigen Widerruf; lokal werden die
-        # Tokens vom Aufrufer gelöscht.
+        # The library offers no documented server-side revocation; the caller deletes the
+        # tokens locally.
         return None

@@ -23,21 +23,21 @@ export default function App() {
   }, []);
 
   async function logout() {
-    try { await api.logout(); } catch { /* Sitzung ist ohnehin ungültig */ }
+    try { await api.logout(); } catch { /* Session is already invalid anyway */ }
     setCsrfToken(null);
     setSession(null);
   }
 
   return (
     <>
-      <a href="#main" className="skip">Zum Inhalt springen</a>
+      <a href="#main" className="skip">Skip to content</a>
       <header className="top">
-        <h1>Laufbestzeiten</h1>
-        {session && <button type="button" className="secondary" onClick={logout}>Abmelden</button>}
+        <h1>Running Best Times</h1>
+        {session && <button type="button" className="secondary" onClick={logout}>Log out</button>}
       </header>
       <main id="main">
         {booting ? (
-          <p aria-busy="true">Lade …</p>
+          <p aria-busy="true">Loading …</p>
         ) : session ? (
           <Dashboard session={session} onLoggedOut={() => { setCsrfToken(null); setSession(null); }} />
         ) : (
@@ -45,7 +45,7 @@ export default function App() {
         )}
       </main>
       <footer>
-        Inoffizielle Garmin-Anbindung ohne Gewähr. Dieses Projekt steht in keiner Verbindung zu Garmin.
+        Unofficial Garmin integration, provided without warranty. This project is not affiliated with Garmin.
       </footer>
     </>
   );
@@ -71,7 +71,7 @@ function Dashboard({ session, onLoggedOut }: { session: SessionInfo; onLoggedOut
       setEffortsError(null);
     } catch (err) {
       handleAuth(err);
-      setEffortsError(err instanceof ApiError ? err.message : "Bestzeiten konnten nicht geladen werden.");
+      setEffortsError(err instanceof ApiError ? err.message : "Best times could not be loaded.");
     } finally {
       setLoading(false);
     }
@@ -109,16 +109,16 @@ function Dashboard({ session, onLoggedOut }: { session: SessionInfo; onLoggedOut
     <>
       <section aria-labelledby="results-title" className="results-section">
         <div className="results-head">
-          <h2 id="results-title">Bestzeiten</h2>
+          <h2 id="results-title">Best times</h2>
           <label className="inline">
-            Zeitraum
+            Period
             <select value={period} onChange={(e) => setPeriod(e.target.value as PeriodKey)}>
-              <option value="last_365_days">Letzte 365 Tage</option>
-              <option value="last_calendar_year">Letztes Kalenderjahr</option>
+              <option value="last_365_days">Last 365 days</option>
+              <option value="last_calendar_year">Last calendar year</option>
             </select>
           </label>
         </div>
-        {efforts && <p className="period" aria-live="polite">Zeitraum: <strong>{efforts.period.label}</strong></p>}
+        {efforts && <p className="period" aria-live="polite">Period: <strong>{efforts.period.label}</strong></p>}
         <ResultCards data={efforts} loading={loading} error={effortsError} />
       </section>
       <div className="grid">

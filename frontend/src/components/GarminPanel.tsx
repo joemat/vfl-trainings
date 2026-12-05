@@ -23,9 +23,9 @@ export default function GarminPanel({ connection, onChange, onSyncStarted, synci
     try {
       await action();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Unerwarteter Fehler.");
+      setError(err instanceof ApiError ? err.message : "Unexpected error.");
     } finally {
-      // Das Passwort wird nach dem Versuch in jedem Fall aus dem Formularzustand entfernt.
+      // The password is always cleared from the form state after the attempt.
       setPassword("");
       setCode("");
       setBusy(false);
@@ -37,7 +37,7 @@ export default function GarminPanel({ connection, onChange, onSyncStarted, synci
   const sendCode = (e: FormEvent) => { e.preventDefault(); void run(() => api.garminMfa(code)); };
   const sync = () => void run(async () => { await api.garminSync(); onSyncStarted(); });
   const disconnect = () => {
-    if (window.confirm("Garmin-Verbindung trennen? Gespeicherte Tokens werden gelöscht.")) {
+    if (window.confirm("Disconnect Garmin? Stored tokens will be deleted.")) {
       void run(() => api.garminDisconnect());
     }
   };
@@ -47,18 +47,18 @@ export default function GarminPanel({ connection, onChange, onSyncStarted, synci
     <section className="card" aria-labelledby="garmin-title">
       <h2 id="garmin-title">Garmin Connect</h2>
       <p className="notice" role="note">
-        Die Anbindung an Garmin Connect ist <strong>inoffiziell</strong> und kann ausfallen,
-        sich ändern oder von Garmin abgelehnt werden. Alternativ funktioniert der FIT-Import.
+        The Garmin Connect integration is <strong>unofficial</strong> and may stop working,
+        change, or be rejected by Garmin. FIT import works as an alternative.
       </p>
       <p aria-live="polite" className="status">
         Status:{" "}
         <strong>
-          {status === "connected" && "verbunden"}
-          {status === "disconnected" && "nicht verbunden"}
-          {status === "mfa_pending" && "Bestätigungscode erforderlich"}
-          {status === "error" && "Verbindung gestört"}
+          {status === "connected" && "connected"}
+          {status === "disconnected" && "not connected"}
+          {status === "mfa_pending" && "verification code required"}
+          {status === "error" && "connection error"}
         </strong>
-        {connection?.last_synced_at && <> · zuletzt synchronisiert {formatDateTime(connection.last_synced_at)}</>}
+        {connection?.last_synced_at && <> · last synced {formatDateTime(connection.last_synced_at)}</>}
       </p>
       {status === "error" && connection?.message && <p role="alert" className="error">{connection.message}</p>}
       {error && <p role="alert" className="error">{error}</p>}
@@ -66,31 +66,31 @@ export default function GarminPanel({ connection, onChange, onSyncStarted, synci
       {(status === "disconnected" || status === "error") && (
         <form onSubmit={connect}>
           <label>
-            Garmin-E-Mail
+            Garmin email
             <input type="email" required autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} />
           </label>
           <label>
-            Garmin-Passwort
+            Garmin password
             <input type="password" required autoComplete="off" value={password}
               aria-describedby="garmin-pw-hint" onChange={(e) => setPassword(e.target.value)} />
           </label>
           <p id="garmin-pw-hint" className="hint">
-            Das Passwort wird nur für die Anmeldung an Garmin übertragen und nicht gespeichert.
+            The password is only transmitted to sign in to Garmin and is not stored.
           </p>
-          <button type="submit" disabled={busy}>{busy ? "Verbinde …" : "Mit Garmin verbinden"}</button>
+          <button type="submit" disabled={busy}>{busy ? "Connecting …" : "Connect to Garmin"}</button>
         </form>
       )}
 
       {status === "mfa_pending" && (
         <form onSubmit={sendCode}>
           <label>
-            Bestätigungscode (MFA)
+            Verification code (MFA)
             <input inputMode="numeric" autoComplete="one-time-code" required minLength={4} maxLength={12}
               pattern="[A-Za-z0-9]+" value={code} onChange={(e) => setCode(e.target.value.trim())} />
           </label>
           <div className="row">
-            <button type="submit" disabled={busy}>Code bestätigen</button>
-            <button type="button" className="secondary" disabled={busy} onClick={disconnect}>Abbrechen</button>
+            <button type="submit" disabled={busy}>Confirm code</button>
+            <button type="button" className="secondary" disabled={busy} onClick={disconnect}>Cancel</button>
           </div>
         </form>
       )}
@@ -98,10 +98,10 @@ export default function GarminPanel({ connection, onChange, onSyncStarted, synci
       {status === "connected" && (
         <div className="row">
           <button type="button" onClick={sync} disabled={busy || syncing}>
-            {syncing ? "Synchronisiert …" : "Aktivitäten synchronisieren"}
+            {syncing ? "Syncing …" : "Sync activities"}
           </button>
           <button type="button" className="secondary" onClick={disconnect} disabled={busy}>
-            Verbindung trennen
+            Disconnect
           </button>
         </div>
       )}

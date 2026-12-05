@@ -13,15 +13,15 @@ afterEach(() => vi.restoreAllMocks());
 describe("GarminPanel", () => {
   it("shows the unofficial-integration notice and clears the password after a failed attempt", async () => {
     vi.spyOn(api, "garminConnect").mockRejectedValue(
-      Object.assign(new Error("Anmeldung bei Garmin fehlgeschlagen."), { status: 400 }),
+      Object.assign(new Error("Garmin login failed."), { status: 400 }),
     );
     render(<GarminPanel connection={conn("disconnected")} onChange={() => {}} onSyncStarted={() => {}} syncing={false} />);
-    expect(screen.getByText(/inoffiziell/)).toBeInTheDocument();
+    expect(screen.getByText(/unofficial/)).toBeInTheDocument();
     const user = userEvent.setup();
-    await user.type(screen.getByLabelText("Garmin-E-Mail"), "me@example.com");
-    await user.type(screen.getByLabelText("Garmin-Passwort"), "secret");
-    await user.click(screen.getByRole("button", { name: "Mit Garmin verbinden" }));
-    await waitFor(() => expect(screen.getByLabelText("Garmin-Passwort")).toHaveValue(""));
+    await user.type(screen.getByLabelText("Garmin email"), "me@example.com");
+    await user.type(screen.getByLabelText("Garmin password"), "secret");
+    await user.click(screen.getByRole("button", { name: "Connect to Garmin" }));
+    await waitFor(() => expect(screen.getByLabelText("Garmin password")).toHaveValue(""));
     expect(api.garminConnect).toHaveBeenCalledWith("me@example.com", "secret");
     expect(localStorage.length).toBe(0);
   });
@@ -30,8 +30,8 @@ describe("GarminPanel", () => {
     const mfa = vi.spyOn(api, "garminMfa").mockResolvedValue(conn("connected"));
     render(<GarminPanel connection={conn("mfa_pending")} onChange={() => {}} onSyncStarted={() => {}} syncing={false} />);
     const user = userEvent.setup();
-    await user.type(screen.getByLabelText(/Bestätigungscode/), "123456");
-    await user.click(screen.getByRole("button", { name: "Code bestätigen" }));
+    await user.type(screen.getByLabelText(/Verification code/), "123456");
+    await user.click(screen.getByRole("button", { name: "Confirm code" }));
     expect(mfa).toHaveBeenCalledWith("123456");
   });
 
@@ -41,17 +41,17 @@ describe("GarminPanel", () => {
     const { rerender } = render(
       <GarminPanel connection={conn("connected")} onChange={() => {}} onSyncStarted={onSyncStarted} syncing={false} />,
     );
-    await userEvent.setup().click(screen.getByRole("button", { name: "Aktivitäten synchronisieren" }));
+    await userEvent.setup().click(screen.getByRole("button", { name: "Sync activities" }));
     expect(sync).toHaveBeenCalled();
     await waitFor(() => expect(onSyncStarted).toHaveBeenCalled());
     rerender(<GarminPanel connection={conn("connected")} onChange={() => {}} onSyncStarted={onSyncStarted} syncing={true} />);
-    expect(screen.getByRole("button", { name: "Synchronisiert …" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Syncing …" })).toBeDisabled();
   });
 
   it("shows a clear error state with the FIT alternative hint", () => {
-    render(<GarminPanel connection={conn("error", { message: "Garmin ist derzeit nicht erreichbar." })}
+    render(<GarminPanel connection={conn("error", { message: "Garmin is currently unreachable." })}
       onChange={() => {}} onSyncStarted={() => {}} syncing={false} />);
-    expect(screen.getByRole("alert")).toHaveTextContent("nicht erreichbar");
-    expect(screen.getByText(/FIT-Import/)).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("unreachable");
+    expect(screen.getByText(/FIT import/)).toBeInTheDocument();
   });
 });

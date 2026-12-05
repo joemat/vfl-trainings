@@ -26,7 +26,7 @@ def install_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:
-        # Standardantwort würde die eingegebenen Werte (z. B. Passwörter) zurückspiegeln.
+        # The default response would echo the submitted values (e.g. passwords) back.
         errors = [
             {
                 "loc": [str(p) for p in e.get("loc", ())],
@@ -36,6 +36,6 @@ def install_error_handlers(app: FastAPI) -> None:
             for e in exc.errors()
         ]
         return JSONResponse(
-            {"detail": "Ungültige Eingabe.", "code": "validation_error", "errors": errors},
+            {"detail": "Invalid input.", "code": "validation_error", "errors": errors},
             status_code=422,
         )

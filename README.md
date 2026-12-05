@@ -1,104 +1,104 @@
-# Laufbestzeiten (vfl-trainings)
+# Running Best Times (vfl-trainings)
 
-Mehrbenutzer-Webanwendung, die aus Garmin-Connect-Aktivitäten (inoffizielle Anbindung über
-[`garminconnect`](https://github.com/cyberjunky/python-garminconnect) 0.3.21) oder importierten FIT-Dateien die schnellsten
-zusammenhängenden Abschnitte über 1, 5, 10 und 20 km ermittelt (Standard: letzte 365 Tage, alternativ letztes Kalenderjahr).
+Multi-user web application that determines the fastest contiguous sections over 1, 5, 10 and 20 km from Garmin Connect activities
+(unofficial integration via [`garminconnect`](https://github.com/cyberjunky/python-garminconnect) 0.3.21) or imported FIT files
+(default: last 365 days, alternatively the last calendar year).
 
 **Stack:** FastAPI · SQLAlchemy 2 · Alembic · PostgreSQL · Celery/Redis · React/TypeScript/Vite · pytest · Vitest.
 
-## Struktur
+## Structure
 
 ```
 backend/app/
-  api/         HTTP (FastAPI, Schemas, Auth-/CSRF-Dependencies)
-  services/    Geschäftslogik (Auth, Verbindungen, Import, Jobs, Abfragen)
-  db/          Modelle und Sessions       security/  Argon2id, AES-GCM, Rate Limits
-  analysis/    Bestzeit-Algorithmus (ohne Garmin-Bezug)   fit/  FIT-Parser
-  providers/   Provider-Schnittstelle + Garmin-Adapter (einzige Stelle mit Bibliotheksbezug)
-  worker/      Celery-Tasks
-backend/alembic/   Migrationen        frontend/   React-App        docs/best-efforts.md
+  api/         HTTP (FastAPI, schemas, auth/CSRF dependencies)
+  services/    Business logic (auth, connections, import, jobs, queries)
+  db/          Models and sessions        security/  Argon2id, AES-GCM, rate limits
+  analysis/    Best-efforts algorithm (no Garmin dependency)   fit/  FIT parser
+  providers/   Provider interface + Garmin adapter (the only place that touches the library)
+  worker/      Celery tasks
+backend/alembic/   Migrations        frontend/   React app        docs/best-efforts.md
 ```
 
-## Lokaler Start (Docker Compose)
+## Local start (Docker Compose)
 
 ```bash
 cp .env.example .env
-# POSTGRES_PASSWORD setzen und Schlüssel erzeugen:
+# Set POSTGRES_PASSWORD and generate a key:
 docker compose build backend
 docker compose run --rm --no-deps -e TOKEN_ENCRYPTION_KEY=x backend \
   python -c "from app.security.crypto import generate_key; print(generate_key())"
-# Ausgabe als TOKEN_ENCRYPTION_KEY in .env eintragen
+# Enter the output as TOKEN_ENCRYPTION_KEY in .env
 docker compose up --build
 ```
 
-Oberfläche: http://localhost:5173 · API: http://localhost:8000/api/v1 (OpenAPI unter `/docs`, nur außerhalb von Produktion).
+UI: http://localhost:5173 · API: http://localhost:8000/api/v1 (OpenAPI at `/docs`, outside production only).
 
-## Tests und Linting
+## Tests and linting
 
 ```bash
 cd backend && pip install -e ".[dev]" && pytest && ruff check . && ruff format --check . && mypy app
 cd frontend && npm install && npm run typecheck && npm test && npm run build
 ```
 
-Backend-Tests laufen ohne Garmin-Zugang (Mock-Provider) auf SQLite; die Migration wurde zusätzlich gegen PostgreSQL 16 geprüft
+Backend tests run without Garmin access (mock provider) on SQLite; the migration was additionally verified against PostgreSQL 16
 (`alembic upgrade head`, `alembic check`).
 
-## Konfiguration (Umgebungsvariablen)
+## Configuration (environment variables)
 
-| Variable | Bedeutung |
+| Variable | Meaning |
 |---|---|
-| `APP_ENV` | `development` / `production`. In Produktion sind Schlüssel und `COOKIE_SECURE=true` Pflicht, Docs aus |
-| `DATABASE_URL`, `REDIS_URL` | Verbindungen |
-| `TOKEN_ENCRYPTION_KEY` | AES-256-GCM-Schlüssel (außerhalb der DB); mehrere kommagetrennt zur Rotation (erster verschlüsselt) |
-| `COOKIE_SECURE`, `COOKIE_SAMESITE` | Cookie-Flags (`lax`/`strict`) |
-| `ALLOWED_ORIGINS` | Erlaubte Origins für schreibende Requests |
-| `MAX_FIT_UPLOAD_BYTES` | Upload-Limit (Standard 10 MiB) |
-| `SYNC_MAX_NEW_ACTIVITIES`, `SYNC_REQUEST_DELAY_SECONDS`, `PROVIDER_RETRY_*` | Sync-Begrenzung, Abstand, Backoff |
-| `RATE_LIMIT_ENABLED` | Rate Limits an/aus |
+| `APP_ENV` | `development` / `production`. In production, keys and `COOKIE_SECURE=true` are mandatory, docs are off |
+| `DATABASE_URL`, `REDIS_URL` | Connections |
+| `TOKEN_ENCRYPTION_KEY` | AES-256-GCM key (kept outside the DB); several comma-separated for rotation (the first one encrypts) |
+| `COOKIE_SECURE`, `COOKIE_SAMESITE` | Cookie flags (`lax`/`strict`) |
+| `ALLOWED_ORIGINS` | Allowed origins for write requests |
+| `MAX_FIT_UPLOAD_BYTES` | Upload limit (default 10 MiB) |
+| `SYNC_MAX_NEW_ACTIVITIES`, `SYNC_REQUEST_DELAY_SECONDS`, `PROVIDER_RETRY_*` | Sync cap, delay, backoff |
+| `RATE_LIMIT_ENABLED` | Rate limits on/off |
 
 ## API (`/api/v1`)
 
-Cookie-Sitzung (`HttpOnly`); schreibende Requests benötigen `X-CSRF-Token` (aus `GET /auth/session` bzw. Login).
+Cookie session (`HttpOnly`); write requests require `X-CSRF-Token` (from `GET /auth/session` or login).
 
-| Endpunkt | Zweck |
+| Endpoint | Purpose |
 |---|---|
-| `POST /auth/register`, `/auth/login`, `/auth/logout`, `GET /auth/session` | Konto/Sitzung |
-| `GET /garmin/status`, `POST /garmin/connect`, `POST /garmin/mfa`, `POST /garmin/sync`, `DELETE /garmin` | Garmin-Verbindung, Sync (Job), Trennen (löscht Tokens) |
-| `POST /imports/fit` | FIT-Import (Job) |
-| `GET /jobs`, `GET /jobs/{id}` | Jobstatus |
-| `GET /best-efforts?period=last_365_days\|last_calendar_year` | Bestzeiten |
-| `GET /activities`, `GET /activities/{id}` | Aktivitäten |
-| `DELETE /account/data`, `DELETE /account` | Daten bzw. Konto löschen |
+| `POST /auth/register`, `/auth/login`, `/auth/logout`, `GET /auth/session` | Account/session |
+| `GET /garmin/status`, `POST /garmin/connect`, `POST /garmin/mfa`, `POST /garmin/sync`, `DELETE /garmin` | Garmin connection, sync (job), disconnect (deletes tokens) |
+| `POST /imports/fit` | FIT import (job) |
+| `GET /jobs`, `GET /jobs/{id}` | Job status |
+| `GET /best-efforts?period=last_365_days\|last_calendar_year` | Best efforts |
+| `GET /activities`, `GET /activities/{id}` | Activities |
+| `DELETE /account/data`, `DELETE /account` | Delete data or account |
 | `GET /health` | Health |
 
-## Sicherheit
+## Security
 
-- Passwörter: Argon2id. Garmin-Passwörter werden nur für den Loginversuch im Speicher gehalten, nie gespeichert oder geloggt.
-- Garmin-Tokens: AES-256-GCM (Nutzer-ID als AAD), Schlüssel aus der Umgebung; „Trennen" löscht sie.
-- Sitzungen serverseitig, Cookie `HttpOnly`, `SameSite`, in Produktion `Secure`; CSRF-Token + Origin-Prüfung; Rate Limits auf Login, Registrierung, Garmin-Verbindung/MFA/Sync, Import und Löschung.
-- Jede Abfrage ist auf `user_id` eingeschränkt (Tests in `backend/tests/test_tenancy.py`); fremde IDs liefern 404.
-- Logs/Fehlermeldungen werden redigiert; Bibliotheksfehler werden nur in feste Statuscodes übersetzt.
-- Betriebsgrenzen: Hinter einem Reverse Proxy mit HTTPS betreiben. Ohne Redis ist der Rate Limiter prozesslokal. Es gibt keine E-Mail-Verifizierung und kein Passwort-Reset.
+- Passwords: Argon2id. Garmin passwords are held in memory only for the login attempt and are never stored or logged.
+- Garmin tokens: AES-256-GCM (user ID as AAD), key from the environment; "Disconnect" deletes them.
+- Server-side sessions, cookie `HttpOnly`, `SameSite`, `Secure` in production; CSRF token + origin check; rate limits on login, registration, Garmin connect/MFA/sync, import and deletion.
+- Every query is restricted to `user_id` (tests in `backend/tests/test_tenancy.py`); foreign IDs return 404.
+- Logs/error messages are redacted; library errors are only translated into fixed status codes.
+- Operational limits: run behind a reverse proxy with HTTPS. Without Redis the rate limiter is process-local. There is no email verification and no password reset.
 
-## Bekannte Einschränkungen der inoffiziellen Garmin-Anbindung
+## Known limitations of the unofficial Garmin integration
 
-- Kein offizielles Garmin-API; die Bibliothek kann jederzeit durch Garmin-Änderungen, Cloudflare, CAPTCHA oder Rate Limits (HTTP 429) ausfallen. Es gibt **keine Umgehung**; bei Fehlern erscheint eine Meldung, FIT-Import ist die Alternative.
-- MFA wird nur über den Bibliotheksablauf unterstützt (Code wird beim Login von Garmin versendet, danach `POST /garmin/mfa`); ein separates „Challenge anfordern" existiert nicht.
-- Kein belegter serverseitiger Token-Widerruf; „Trennen" löscht die Tokens nur lokal.
-- Es werden nur Läufe geladen (max. 100 neue pro Job, mit Pausen); 429/Auth-Fehler werden nicht wiederholt, nur Verbindungsfehler mit Backoff.
-- GPX/TCX werden nicht unterstützt (nur FIT). Zeitzonen: UTC.
+- No official Garmin API; the library can break at any time due to Garmin changes, Cloudflare, CAPTCHA or rate limits (HTTP 429). There is **no workaround**; on errors a message is shown, and FIT import is the alternative.
+- MFA is only supported via the library flow (the code is sent by Garmin during login, then `POST /garmin/mfa`); a separate "request challenge" does not exist.
+- No proven server-side token revocation; "Disconnect" only deletes the tokens locally.
+- Only runs are loaded (max. 100 new per job, with pauses); 429/auth errors are not retried, only connection errors with backoff.
+- GPX/TCX are not supported (FIT only). Time zone: UTC.
 
-## Bestzeitberechnung
+## Best-effort calculation
 
-Siehe [docs/best-efforts.md](docs/best-efforts.md).
+See [docs/best-efforts.md](docs/best-efforts.md).
 
-## Spätere Erweiterung: Trainingspläne
+## Future extension: training plans
 
-Nicht Teil dieser Version (keine Tabellen, keine Endpunkte). Vorgesehen ist ein eigenes Fachmodul (`backend/app/training_plans/`)
-mit eigener API (`/api/v1/training-plans`) und eigenem Datenmodell, das nur über Nutzer-ID und Aktivitätsdaten (nicht über
-Garmin-Logik) auf `activities` zugreift, um Soll/Ist-Vergleiche zu ermöglichen. Offene Entscheidungen:
+Not part of this version (no tables, no endpoints). The plan is a separate domain module (`backend/app/training_plans/`)
+with its own API (`/api/v1/training-plans`) and its own data model, which accesses `activities` only via user ID and activity data (not via
+Garmin logic) to enable planned-vs-actual comparisons. Open decisions:
 
-- **Dateiformate:** z. B. CSV, JSON, ICS, Garmin-Workout-Format/FIT-Workout – offen.
-- **Validierung:** Schema, Größen-/Zeilenlimits, Einheiten (Pace/Distanz/Herzfrequenz), Umgang mit Fehlern – offen.
-- **Speicherung:** Originaldatei vs. normalisiertes Modell, Versionierung, Löschkonzept – offen.
-- **Plananzeigen:** Kalender-/Wochenansicht, Soll/Ist-Abgleich mit Aktivitäten, Zuordnungsregeln – offen.
+- **File formats:** e.g. CSV, JSON, ICS, Garmin workout format/FIT workout – open.
+- **Validation:** schema, size/row limits, units (pace/distance/heart rate), error handling – open.
+- **Storage:** original file vs. normalized model, versioning, deletion concept – open.
+- **Plan views:** calendar/week view, planned-vs-actual comparison with activities, matching rules – open.

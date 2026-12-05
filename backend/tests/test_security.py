@@ -139,7 +139,7 @@ def test_secure_cookie_flag_in_production(app, monkeypatch):
 
 def test_csrf_token_required_for_state_changing_requests(client):
     client.register("csrf@example.com")
-    r = client.http.post("/api/v1/garmin/sync")  # Cookie, aber kein Header
+    r = client.http.post("/api/v1/garmin/sync")  # cookie, but no header
     assert r.status_code == 403
     r = client.http.post("/api/v1/garmin/sync", headers={"X-CSRF-Token": "wrong"})
     assert r.status_code == 403

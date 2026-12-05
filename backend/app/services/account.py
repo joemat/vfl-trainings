@@ -15,7 +15,7 @@ from app.db.models import (
 
 
 def delete_imported_data(db: Session, user_id: uuid.UUID) -> None:
-    """Löscht Aktivitäten, Tracks, Bestzeiten und Jobs; Konto und Garmin-Verbindung bleiben."""
+    """Deletes activities, tracks, best times and jobs; account and Garmin connection remain."""
     for model in (BestEffort, ActivityTrack, Activity, SyncJob):
         db.execute(delete(model).where(model.user_id == user_id))
     db.commit()

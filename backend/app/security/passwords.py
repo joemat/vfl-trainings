@@ -1,8 +1,8 @@
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
 
-_hasher = PasswordHasher()  # Argon2id mit den Standardparametern der Bibliothek
-# Für gleichmäßige Antwortzeiten, wenn der Nutzer nicht existiert.
+_hasher = PasswordHasher()  # Argon2id with the library's default parameters
+# For uniform response times when the user does not exist.
 _DUMMY_HASH = _hasher.hash("dummy-password-for-timing")
 
 

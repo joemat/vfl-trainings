@@ -1,8 +1,8 @@
-"""Berechnung der schnellsten zusammenhängenden Abschnitte (Bestzeiten) aus Trackdaten.
+"""Computation of the fastest contiguous segments (best times) from track data.
 
-Reine Funktionen ohne Datenbank-, Garmin- oder FIT-Bezug. Details: docs/best-efforts.md.
+Pure functions with no database, Garmin or FIT dependency. Details: docs/best-efforts.md.
 
-Einheiten: Zeit in Sekunden (float), Distanz in Metern (float).
+Units: time in seconds (float), distance in meters (float).
 """
 
 from __future__ import annotations
@@ -15,11 +15,11 @@ from dataclasses import dataclass, field
 ALGORITHM_VERSION = 1
 TARGET_DISTANCES_M: tuple[int, ...] = (1000, 5000, 10000, 20000)
 
-# Segmente (zwischen zwei aufeinanderfolgenden Punkten) schneller als 12,5 m/s (~1:20 min/km)
-# gelten als GPS-/Datensprung. Weltrekord-Sprintspitzen liegen darunter nur für <10 s; über
-# eine Aufzeichnungsintervall-Länge im Dauerlauf ist das unerreichbar.
+# Segments (between two consecutive points) faster than 12.5 m/s (~1:20 min/km)
+# count as a GPS/data jump. World-record sprint peaks are below that for only <10 s; over
+# a recording-interval length in an endurance run this is unattainable.
 MAX_SEGMENT_SPEED_MPS = 12.5
-# Mindestanteil der Punkte, der Distanzwerte (bzw. Koordinaten) haben muss.
+# Minimum share of points that must have distance values (or coordinates).
 MIN_COVERAGE = 0.8
 _EPS = 1e-6
 _EARTH_RADIUS_M = 6_371_008.8
@@ -37,12 +37,12 @@ class TrackPoint:
 class Effort:
     target_m: int
     duration_s: float
-    start_offset_m: float  # Distanz ab Aktivitätsbeginn, bei der der Abschnitt startet
+    start_offset_m: float  # distance from the start of the activity at which the segment starts
 
 
 @dataclass(slots=True)
 class ResolvedTrack:
-    """Bereinigte Reihe: streng steigende Zeit, nicht fallende kumulierte Distanz."""
+    """Cleaned series: strictly increasing time, non-decreasing cumulative distance."""
 
     times: list[float] = field(default_factory=list)
     distances: list[float] = field(default_factory=list)
@@ -72,15 +72,15 @@ def haversine_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
 
 
 def resolve_track(points: Iterable[TrackPoint]) -> ResolvedTrack:
-    """Bereinigt Rohpunkte und bestimmt die kumulierte Distanz.
+    """Cleans raw points and determines the cumulative distance.
 
-    1. Punkte ohne endliche Zeit, mit nicht steigender Zeit (Duplikate, Rückwärtssprünge)
-       werden verworfen.
-    2. Hat >= 80 % der Punkte eine kumulierte Distanz, wird sie verwendet ("recorded");
-       Punkte mit fehlender oder fallender Distanz werden verworfen.
-    3. Sonst, falls >= 80 % gültige Koordinaten haben, wird die Strecke als Summe der
-       Haversine-Distanzen aufeinanderfolgender Punkte berechnet ("haversine").
-    4. Andernfalls ist die Aktivität nicht auswertbar.
+    1. Points without finite time or with non-increasing time (duplicates, backward jumps)
+       are discarded.
+    2. If >= 80 % of the points have a cumulative distance, it is used ("recorded");
+       points with missing or decreasing distance are discarded.
+    3. Otherwise, if >= 80 % have valid coordinates, the distance is computed as the sum of
+       the haversine distances of consecutive points ("haversine").
+    4. Otherwise the activity cannot be analyzed.
     """
     raw = list(points)
     ordered: list[TrackPoint] = []
@@ -142,9 +142,9 @@ def split_sections(
     distances: Sequence[float],
     max_speed_mps: float = MAX_SEGMENT_SPEED_MPS,
 ) -> list[tuple[list[float], list[float]]]:
-    """Trennt die Reihe an unplausiblen Segmenten (Geschwindigkeit > max_speed_mps).
+    """Splits the series at implausible segments (speed > max_speed_mps).
 
-    Kein Abschnitt darf eine solche Stelle überspannen; die Strecke des Sprungs zählt nicht mit.
+    No section may span such a spot; the distance of the jump does not count.
     """
     sections: list[tuple[list[float], list[float]]] = []
     if not times:
@@ -164,7 +164,7 @@ def split_sections(
 
 
 def _time_at_window_start(t: Sequence[float], d: Sequence[float], s: float) -> float:
-    """Zeit bei Distanz s; bei Distanz-Plateau (Stillstand) die späteste Zeit."""
+    """Time at distance s; on a distance plateau (standstill) the latest time."""
     idx = min(max(bisect_right(d, s + _EPS) - 1, 0), len(d) - 2)
     if abs(d[idx] - s) <= _EPS or s <= d[idx]:
         return t[idx]
@@ -176,7 +176,7 @@ def _time_at_window_start(t: Sequence[float], d: Sequence[float], s: float) -> f
 
 
 def _time_at_window_end(t: Sequence[float], d: Sequence[float], e: float) -> float:
-    """Zeit bei Distanz e; bei Distanz-Plateau (Stillstand) die früheste Zeit."""
+    """Time at distance e; on a distance plateau (standstill) the earliest time."""
     idx = bisect_left(d, e - _EPS)
     if idx >= len(d):
         return t[-1]
@@ -192,21 +192,21 @@ def _time_at_window_end(t: Sequence[float], d: Sequence[float], e: float) -> flo
 def _best_in_section(
     t: Sequence[float], d: Sequence[float], target: float
 ) -> tuple[float, float] | None:
-    """Kürzeste Dauer und Startdistanz eines Fensters exakt `target` Meter in einer Sektion.
+    """Shortest duration and start distance of a window of exactly `target` meters in a section.
 
-    Die Zeit ist stückweise linear in der Fensterposition; das Minimum liegt daher dort, wo
-    Fensterstart oder -ende auf einem Trackpunkt liegt. Beide Fälle werden geprüft.
+    Time is piecewise linear in the window position; the minimum therefore lies where the
+    window start or end is on a track point. Both cases are checked.
     """
     if d[-1] - d[0] < target - _EPS:
         return None
     best: tuple[float, float] | None = None
     for j in range(len(d)):
-        if d[j] - d[0] >= target - _EPS:  # Ende auf Punkt j, Start interpoliert
+        if d[j] - d[0] >= target - _EPS:  # end on point j, start interpolated
             start = max(d[j] - target, d[0])
             dur = t[j] - _time_at_window_start(t, d, start)
             if best is None or dur < best[0]:
                 best = (dur, start)
-        if d[-1] - d[j] >= target - _EPS:  # Start auf Punkt j, Ende interpoliert
+        if d[-1] - d[j] >= target - _EPS:  # start on point j, end interpolated
             dur = _time_at_window_end(t, d, d[j] + target) - t[j]
             if best is None or dur < best[0]:
                 best = (dur, d[j])
@@ -218,12 +218,12 @@ def compute_best_efforts(
     targets: Iterable[int] = TARGET_DISTANCES_M,
     max_speed_mps: float = MAX_SEGMENT_SPEED_MPS,
 ) -> dict[int, Effort]:
-    """Schnellster zusammenhängender Abschnitt je Zieldistanz; fehlt der Schlüssel: keiner."""
+    """Fastest contiguous segment per target distance; if the key is missing: none."""
     if len(track.times) < 2:
         return {}
     sections = split_sections(track.times, track.distances, max_speed_mps)
     results: dict[int, Effort] = {}
-    base = 0.0  # Länge der vorherigen Sektionen, für start_offset_m
+    base = 0.0  # length of the previous sections, for start_offset_m
     offsets: list[float] = []
     for _, d in sections:
         offsets.append(base)

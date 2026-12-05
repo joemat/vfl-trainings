@@ -77,7 +77,7 @@ def app(session_factory, provider, settings, sleeps):  # type: ignore[no-untyped
 
 
 class Client:
-    """TestClient-Hülle, die das CSRF-Token der Sitzung automatisch mitsendet."""
+    """TestClient wrapper that automatically sends the session's CSRF token."""
 
     def __init__(self, app) -> None:  # type: ignore[no-untyped-def]
         self.http = TestClient(app)

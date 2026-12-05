@@ -25,10 +25,8 @@ router = APIRouter(prefix="/garmin", tags=["garmin"], dependencies=[Depends(csrf
 def enqueue(db: Session, job: SyncJob, dispatcher: JobDispatcher) -> SyncJob:
     try:
         dispatcher.enqueue(job.id)
-    except Exception:  # noqa: BLE001 - Broker nicht erreichbar
-        jobs.fail_job(
-            db, job, "unavailable", "Die Hintergrundverarbeitung ist derzeit nicht verfügbar."
-        )
+    except Exception:  # noqa: BLE001 - Broker unreachable
+        jobs.fail_job(db, job, "unavailable", "Background processing is currently unavailable.")
     db.refresh(job)
     return job
 
@@ -107,9 +105,7 @@ def start_sync(
     try:
         job = jobs.create_job(db, user.id, "garmin_sync")
     except jobs.JobAlreadyActiveError:
-        raise HTTPException(
-            status.HTTP_409_CONFLICT, "Eine Synchronisierung läuft bereits."
-        ) from None
+        raise HTTPException(status.HTTP_409_CONFLICT, "A sync is already running.") from None
     return enqueue(db, job, dispatcher)
 
 

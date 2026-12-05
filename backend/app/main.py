@@ -25,10 +25,10 @@ def create_app() -> FastAPI:
 
     @app.middleware("http")
     async def security(request: Request, call_next):  # type: ignore[no-untyped-def]
-        # Zusätzlicher CSRF-Schutz: Cross-Origin-Schreibzugriffe aus dem Browser ablehnen.
+        # Additional CSRF protection: reject cross-origin write requests from the browser.
         origin = request.headers.get("origin")
         if request.method in UNSAFE and origin and origin.rstrip("/") not in settings.origins:
-            return JSONResponse({"detail": "Origin nicht erlaubt."}, status_code=403)
+            return JSONResponse({"detail": "Origin not allowed."}, status_code=403)
         response: Response = await call_next(request)
         response.headers["Cache-Control"] = "no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"
@@ -38,8 +38,8 @@ def create_app() -> FastAPI:
 
     @app.exception_handler(Exception)
     async def unhandled(_: Request, exc: Exception) -> JSONResponse:
-        logging.getLogger(__name__).error("Unbehandelter Fehler: %s", type(exc).__name__)
-        return JSONResponse({"detail": "Interner Fehler.", "code": "internal"}, status_code=500)
+        logging.getLogger(__name__).error("Unhandled error: %s", type(exc).__name__)
+        return JSONResponse({"detail": "Internal error.", "code": "internal"}, status_code=500)
 
     app.include_router(api_router)
     return app

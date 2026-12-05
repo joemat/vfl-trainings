@@ -1,4 +1,4 @@
-"""Datenmodell. Jeder nutzerbezogene Datensatz trägt eine user_id (FK, ON DELETE CASCADE)."""
+"""Data model. Every user-related record carries a user_id (FK, ON DELETE CASCADE)."""
 
 import uuid
 from datetime import datetime
@@ -29,7 +29,7 @@ class User(Base):
 
 
 class AuthSession(Base):
-    """Serverseitige Sitzung; das Cookie enthält nur ein Zufallstoken (hier als SHA-256)."""
+    """Server-side session; the cookie contains only a random token (stored here as SHA-256)."""
 
     __tablename__ = "auth_sessions"
 
@@ -44,7 +44,7 @@ class AuthSession(Base):
 
 
 class ProviderConnection(Base):
-    """Verbindung zu einem Aktivitätsanbieter. Tokens/MFA-Zustand nur verschlüsselt."""
+    """Connection to an activity provider. Tokens/MFA state are stored encrypted only."""
 
     __tablename__ = "provider_connections"
     __table_args__ = (
@@ -88,11 +88,11 @@ class Activity(Base):
 
 
 class ActivityTrack(Base):
-    """Komprimierte Zeit/Distanz-Reihe je Aktivität (statt einer Zeile je Trackpunkt).
+    """Compressed time/distance series per activity (instead of one row per track point).
 
-    Begründung: Eine Aktivität hat 1.000–20.000 Punkte; als Zeilen wäre das für die Auswertung
-    unnötig teuer. Es werden nur kumulierte Distanz und Zeit gespeichert, keine GPS-Koordinaten
-    (Datensparsamkeit). Format siehe app/analysis/track_codec.py.
+    Rationale: an activity has 1,000-20,000 points; as rows this would be needlessly expensive
+    for analysis. Only cumulative distance and time are stored, no GPS coordinates
+    (data minimization). For the format see app/analysis/track_codec.py.
     """
 
     __tablename__ = "activity_tracks"
@@ -109,7 +109,7 @@ class ActivityTrack(Base):
 
 
 class BestEffort(Base):
-    """Je Aktivität und Zieldistanz die schnellste Teilstrecke (materialisiert beim Import)."""
+    """Fastest segment per activity and target distance (materialized at import)."""
 
     __tablename__ = "best_efforts"
     __table_args__ = (
@@ -142,7 +142,7 @@ class SyncJob(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     kind: Mapped[str] = mapped_column(String(16))
     status: Mapped[str] = mapped_column(String(16), default="queued")
-    # Hochgeladene Datei bis zur Verarbeitung; wird danach auf NULL gesetzt.
+    # Uploaded file until processed; set to NULL afterwards.
     payload: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
     payload_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
     error_code: Mapped[str | None] = mapped_column(String(32), nullable=True)

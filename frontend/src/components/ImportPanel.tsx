@@ -16,7 +16,7 @@ export default function ImportPanel({ onStarted }: { onStarted: () => void }) {
       try {
         await api.importFit(file);
       } catch (err) {
-        failures.push(`${file.name}: ${err instanceof ApiError ? err.message : "Fehler"}`);
+        failures.push(`${file.name}: ${err instanceof ApiError ? err.message : "Error"}`);
       }
     }
     if (failures.length) setError(failures.join(" "));
@@ -27,15 +27,15 @@ export default function ImportPanel({ onStarted }: { onStarted: () => void }) {
 
   return (
     <section className="card" aria-labelledby="import-title">
-      <h2 id="import-title">FIT-Import</h2>
+      <h2 id="import-title">FIT import</h2>
       <p className="hint">
-        Lade FIT-Dateien deiner Läufe hoch (max. 10 MB je Datei). Die Verarbeitung läuft im Hintergrund.
+        Upload FIT files of your runs (max. 10 MB per file). Processing runs in the background.
       </p>
       <label>
-        FIT-Dateien auswählen
+        Choose FIT files
         <input ref={input} type="file" accept=".fit" multiple disabled={busy} onChange={onChange} />
       </label>
-      {busy && <p aria-live="polite">Lade hoch …</p>}
+      {busy && <p aria-live="polite">Uploading …</p>}
       {error && <p role="alert" className="error">{error}</p>}
     </section>
   );

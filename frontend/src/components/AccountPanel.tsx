@@ -14,14 +14,14 @@ export default function AccountPanel({ email, onLoggedOut, onDataDeleted }: Prop
   const [info, setInfo] = useState<string | null>(null);
 
   async function deleteData() {
-    if (!window.confirm("Alle importierten Aktivitäten und Bestzeiten unwiderruflich löschen?")) return;
+    if (!window.confirm("Permanently delete all imported activities and best times?")) return;
     setError(null);
     try {
       await api.deleteData();
-      setInfo("Importierte Daten wurden gelöscht.");
+      setInfo("Imported data has been deleted.");
       onDataDeleted();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Unerwarteter Fehler.");
+      setError(err instanceof ApiError ? err.message : "Unexpected error.");
     }
   }
 
@@ -33,7 +33,7 @@ export default function AccountPanel({ email, onLoggedOut, onDataDeleted }: Prop
       setCsrfToken(null);
       onLoggedOut();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Unerwarteter Fehler.");
+      setError(err instanceof ApiError ? err.message : "Unexpected error.");
     } finally {
       setPassword("");
     }
@@ -41,22 +41,22 @@ export default function AccountPanel({ email, onLoggedOut, onDataDeleted }: Prop
 
   return (
     <section className="card" aria-labelledby="account-title">
-      <h2 id="account-title">Konto &amp; Daten</h2>
-      <p className="hint">Angemeldet als {email}</p>
+      <h2 id="account-title">Account &amp; data</h2>
+      <p className="hint">Signed in as {email}</p>
       <div className="row">
-        <button type="button" className="secondary" onClick={deleteData}>Importierte Daten löschen</button>
-        <button type="button" className="danger" onClick={() => setConfirming(true)}>Konto löschen</button>
+        <button type="button" className="secondary" onClick={deleteData}>Delete imported data</button>
+        <button type="button" className="danger" onClick={() => setConfirming(true)}>Delete account</button>
       </div>
       {confirming && (
         <form onSubmit={deleteAccount}>
           <label>
-            Passwort zur Bestätigung
+            Password to confirm
             <input type="password" required autoComplete="current-password" value={password}
               onChange={(e) => setPassword(e.target.value)} />
           </label>
           <div className="row">
-            <button type="submit" className="danger">Konto endgültig löschen</button>
-            <button type="button" className="secondary" onClick={() => setConfirming(false)}>Abbrechen</button>
+            <button type="submit" className="danger">Permanently delete account</button>
+            <button type="button" className="secondary" onClick={() => setConfirming(false)}>Cancel</button>
           </div>
         </form>
       )}

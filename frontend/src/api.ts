@@ -16,7 +16,7 @@ export class ApiError extends Error {
   }
 }
 
-// Das CSRF-Token liegt nur im Arbeitsspeicher (nicht in localStorage/Cookies lesbar für Skripte).
+// The CSRF token is kept in memory only (not readable by scripts via localStorage/cookies).
 let csrfToken: string | null = null;
 export function setCsrfToken(token: string | null): void {
   csrfToken = token;
@@ -39,7 +39,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   try {
     res = await fetch(BASE + path, { method, headers, body: payload, credentials: "same-origin" });
   } catch {
-    throw new ApiError("Der Server ist nicht erreichbar. Bitte Verbindung prüfen.", 0, "network");
+    throw new ApiError("The server is unreachable. Please check your connection.", 0, "network");
   }
   if (res.status === 204) return undefined as T;
   let data: { detail?: unknown; code?: string } | null = null;
@@ -49,7 +49,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     data = null;
   }
   if (!res.ok) {
-    const detail = typeof data?.detail === "string" ? data.detail : "Unerwarteter Fehler.";
+    const detail = typeof data?.detail === "string" ? data.detail : "Unexpected error.";
     throw new ApiError(detail, res.status, data?.code);
   }
   return data as T;

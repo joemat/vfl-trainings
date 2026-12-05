@@ -1,4 +1,4 @@
-"""Adapter-Tests gegen eine gefakte `garminconnect.Garmin`-Klasse (kein Netzwerk)."""
+"""Adapter tests against a faked `garminconnect.Garmin` class (no network)."""
 
 import io
 import json

@@ -15,7 +15,7 @@ class CeleryDispatcher:
 
 
 class CallbackDispatcher:
-    """Führt Jobs über eine Funktion aus (Tests, einfache Setups ohne Broker)."""
+    """Runs jobs via a function (tests, simple setups without a broker)."""
 
     def __init__(self, runner: Callable[[uuid.UUID], None]):
         self._runner = runner

@@ -52,7 +52,7 @@ def current_session(
 ) -> AuthSession:
     row = auth_service.resolve_session(db, request.cookies.get(settings.session_cookie_name))
     if row is None:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Nicht angemeldet.")
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not logged in.")
     return row
 
 
@@ -61,16 +61,16 @@ def current_user(
 ) -> User:
     user = db.get(User, session.user_id)
     if user is None:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Nicht angemeldet.")
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not logged in.")
     return user
 
 
 def csrf_protect(request: Request, session: AuthSession = Depends(current_session)) -> None:
-    """Pro Sitzung gespeichertes CSRF-Token muss im Header X-CSRF-Token mitgesendet werden."""
+    """The CSRF token stored per session must be sent in the X-CSRF-Token header."""
     if request.method in UNSAFE_METHODS:
         supplied = request.headers.get("x-csrf-token", "")
         if not hmac.compare_digest(supplied.encode(), session.csrf_token.encode()):
-            raise HTTPException(status.HTTP_403_FORBIDDEN, "Ungültiges CSRF-Token.")
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Invalid CSRF token.")
 
 
 def limit(scope: str, per: int, window_seconds: int) -> Callable[..., None]:

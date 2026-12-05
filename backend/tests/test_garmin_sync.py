@@ -17,7 +17,7 @@ def connect(client, email="runner@example.com"):  # type: ignore[no-untyped-def]
 
 
 def dump_db(session_factory) -> str:  # type: ignore[no-untyped-def]
-    """Alle Tabelleninhalte als Text, um Klartext-Geheimnisse auszuschließen."""
+    """All table contents as text, to rule out plaintext secrets."""
     out = []
     with session_factory() as db:
         for (name,) in db.execute(text("select name from sqlite_master where type='table'")):
@@ -30,7 +30,7 @@ def test_connect_stores_only_encrypted_tokens_and_no_password(client, provider, 
     client.register("u@example.com")
     r = connect(client)
     assert r.status_code == 200 and r.json()["status"] == "connected"
-    assert provider.seen_passwords == [PW]  # nur der Provider sieht das Passwort
+    assert provider.seen_passwords == [PW]  # only the provider sees the password
     dump = dump_db(session_factory)
     assert PW not in dump
     assert "garmin-token-secret" not in dump
@@ -47,7 +47,7 @@ def test_password_never_logged_or_echoed(client, caplog):
     r = client.post("/garmin/connect", json={"email": "x@garmin.test"})  # Validierungsfehler
     assert r.status_code == 422
     r = client.post("/garmin/connect", json={"email": "x@garmin.test", "password": ""})
-    assert r.status_code == 422 and "input" not in r.text
+    assert r.status_code == 422 and '"input":' not in r.text
     assert PW not in caplog.text
 
 
@@ -55,7 +55,7 @@ def test_failure_messages_are_translated(client):
     client.register("err@example.com")
     r = connect(client, "bad@garmin.test")
     assert r.status_code == 400 and r.json()["code"] == "auth_failed"
-    assert "Zugangsdaten" in r.json()["detail"]
+    assert "credentials" in r.json()["detail"]
     r = connect(client, "blocked@garmin.test")
     assert r.status_code == 502 and "FIT" in r.json()["detail"]
 
@@ -105,9 +105,9 @@ def test_sync_imports_activities_and_computes_best_efforts(client, provider):
     job = client.get(f"/jobs/{r.json()['id']}").json()
     assert job["status"] == "succeeded"
     assert (job["activities_found"], job["activities_imported"]) == (2, 2)
-    assert "fetch:1003" not in provider.calls  # Radfahren wird nicht geladen
+    assert "fetch:1003" not in provider.calls  # cycling is not fetched
     best = {e["distance_m"]: e["effort"] for e in client.get("/best-efforts").json()["results"]}
-    assert best[1000]["duration_s"] == pytest.approx(200)  # schnellere Aktivität gewinnt
+    assert best[1000]["duration_s"] == pytest.approx(200)  # faster activity wins
     assert best[1000]["activity"]["id"]
     assert best[5000]["duration_s"] == pytest.approx(1250)
     assert best[10000] is None
@@ -138,7 +138,7 @@ def test_rate_limit_from_garmin_fails_job_without_retry(client, provider, sleeps
     provider.fetch_failures = ["rate_limited"]
     job = client.get(f"/jobs/{client.post('/garmin/sync').json()['id']}").json()
     assert job["status"] == "failed" and job["error_code"] == "rate_limited"
-    assert "später" in job["message"]
+    assert "later" in job["message"]
     assert provider.calls.count("fetch:3001") == 1 and sleeps == []
 
 
@@ -168,7 +168,7 @@ def test_expired_garmin_session_marks_connection(client, provider):
     job = client.get(f"/jobs/{client.post('/garmin/sync').json()['id']}").json()
     assert job["error_code"] == "session_expired"
     st = client.get("/garmin/status").json()
-    assert st["status"] == "error" and "erneut verbinden" in st["message"]
+    assert st["status"] == "error" and "reconnect" in st["message"]
 
 
 def test_tokens_refreshed_by_library_are_stored_encrypted(client, provider, session_factory):
@@ -235,7 +235,7 @@ def test_period_selection(client, provider):
     assert current["period"]["key"] == "last_365_days"
     assert "Letzte 365 Tage" in current["period"]["label"]
     assert current["time_definition"]
-    # Beide liegen in den letzten 365 Tagen (Juni des Vorjahres kann je nach Datum auch außerhalb liegen)
+    # Both fall within the last 365 days (June of the previous year may also lie outside, depending on the date)
     assert current["results"][0]["effort"]["duration_s"] in (pytest.approx(250), pytest.approx(200))
 
     previous = client.get("/best-efforts?period=last_calendar_year").json()

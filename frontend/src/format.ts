@@ -1,4 +1,4 @@
-/** Rundung: auf ganze Sekunden (kaufmännisch). Intern werden Millisekunden gespeichert. */
+/** Rounding: to whole seconds (half up). Milliseconds are stored internally. */
 export function formatDuration(totalSeconds: number): string {
   const s = Math.round(totalSeconds);
   const h = Math.floor(s / 3600);
@@ -14,24 +14,24 @@ export function formatPace(secondsPerKm: number): string {
 }
 
 export function formatDate(iso: string): string {
-  return new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeZone: "UTC" }).format(
+  return new Intl.DateTimeFormat("en-GB", { dateStyle: "short", timeZone: "UTC" }).format(
     new Date(iso),
   );
 }
 
 export function formatDateTime(iso: string): string {
-  return new Intl.DateTimeFormat("de-DE", {
-    dateStyle: "medium",
+  return new Intl.DateTimeFormat("en-GB", {
+    dateStyle: "short",
     timeStyle: "short",
     timeZone: "UTC",
   }).format(new Date(iso)) + " UTC";
 }
 
 export function formatKm(meters: number): string {
-  return `${(meters / 1000).toLocaleString("de-DE", { maximumFractionDigits: 2 })} km`;
+  return `${(meters / 1000).toLocaleString("en-GB", { maximumFractionDigits: 2 })} km`;
 }
 
 export const SOURCE_LABEL: Record<string, string> = {
   garmin: "Garmin Connect",
-  fit_import: "FIT-Import",
+  fit_import: "FIT import",
 };

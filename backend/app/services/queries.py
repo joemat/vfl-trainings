@@ -1,4 +1,4 @@
-"""Lesende Abfragen. Jede Abfrage filtert zwingend auf user_id."""
+"""Read-only queries. Every query filters strictly on user_id."""
 
 import uuid
 from dataclasses import dataclass
@@ -23,7 +23,7 @@ class EffortView:
 def best_efforts_for_period(
     db: Session, user_id: uuid.UUID, period: Period
 ) -> dict[int, EffortView | None]:
-    """Je Zieldistanz die schnellste Bestzeit über alle Aktivitäten im Zeitraum."""
+    """Fastest best time per target distance across all activities in the period."""
     result: dict[int, EffortView | None] = {}
     for target in TARGET_DISTANCES_M:
         row = db.execute(
